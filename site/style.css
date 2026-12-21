@@ -116,6 +116,8 @@ h1 { padding: clamp(12px, 2.4vh, 40px) var(--pad) 0; font-size: min(var(--h1, 10
 .end h2 { font-size: min(var(--end, 13vw), 9rem); letter-spacing: var(--track, -.05em); line-height: var(--lead, .92); }
 .end-text { position: relative; }
 .end-text p { margin-top: 24px; font-size: clamp(1.15rem, 1.4vw, 1.3rem); line-height: 1.4; }
+.files { display: flex; flex-wrap: wrap; gap: 20px 14px; margin-top: 32px; padding: 0; list-style: none; }
+.files small { display: block; margin-top: 8px; font-size: 1rem; text-align: center; }
 :lang(fr) { --end: 11vw; }
 .big { position: absolute; inset-inline-end: max(-2vw, var(--pad) - 90px); top: max(-6vw, -90px); width: min(42vw, 600px); }
 .big svg { display: block; }
@@ -137,11 +139,11 @@ h1 { padding: clamp(12px, 2.4vh, 40px) var(--pad) 0; font-size: min(var(--h1, 10
   .water img { object-position: 78% 50%; }
   .privacy::before { background-size: auto 60%; }
   .sides { grid-template-columns: 1fr; }
-  .end { min-height: 165vw; }
+  .end { min-height: 0; padding-top: 88vw; }
   .end h2 { font-size: var(--end-small, 14vw); }
   :lang(es), :lang(de), :lang(hi) { --end-small: 12.4vw; }
   :lang(fr) { --end-small: 10.2vw; }
-  .big { width: 108vw; inset-inline-end: -22vw; top: -14vw; }
+  .big { width: 88vw; inset-inline-end: -10vw; top: -12vw; }
 }
 
 /* Panels open out to the full width as they come into view, and the pointer keeps diving while the page scrolls. */

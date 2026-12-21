@@ -1,0 +1,4 @@
+blank_issues_enabled: false
+contact_links:
+  - { name: Question, url: "https://github.com/delphierohikmet/forkdive/discussions", about: Ask and answer here }
+  - { name: Security problem, url: "https://github.com/delphierohikmet/forkdive/security/advisories/new", about: Report it privately }

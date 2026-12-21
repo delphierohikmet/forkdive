@@ -30,7 +30,7 @@ class EngineTest(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         self.out, self.did = [], []
         memory.FILE.unlink(missing_ok=True)
-        self.saved = {n: getattr(hands, n) for n in ("grab", "thumb", "displays", "cursor", "front", "windows", "Watcher", "release_all", "permissions")}
+        self.saved = {n: getattr(hands, n) for n in ("grab", "thumb", "displays", "cursor", "front", "windows", "Watcher", "release_all", "permissions", "proc_name")}
         self.emit, self.perform, self.settle = eyes.emit, eyes.perform, eyes.settle
         test = self
         class Watcher:
@@ -47,6 +47,7 @@ class EngineTest(unittest.IsolatedAsyncioTestCase):
         hands.front = lambda: None
         hands.windows = lambda: []
         hands.permissions = lambda: []
+        hands.proc_name = lambda h: "chrome"
         hands.release_all = lambda: test.did.append("release")
         eyes.emit = lambda k, t="": test.out.append((k, t))
         def perform(verb, arg, shot):

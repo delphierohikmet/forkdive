@@ -133,7 +133,7 @@ class Claude:
         import tempfile
         self.exe = prefs.which("claude")
         if not self.exe:
-            raise RuntimeError("Claude Code CLI bulunamadı (claude).")
+            raise RuntimeError("Codex CLI ya da Claude Code bulunamadı. Birini kurup oturum aç, sonra yeniden dene.")
         fd, self.sysfile = tempfile.mkstemp(suffix=".txt", prefix="forkdive-")
         os.write(fd, SYSTEM.encode("utf8")); os.close(fd)
         self.proc = None; self.turns = 0; self.busy = False; self.cutting = None
@@ -559,7 +559,7 @@ def run():
     try:
         asyncio.run(main())
     except Exception as e:
-        emit("error", f"{type(e).__name__}: {e}"[:300]); os._exit(1)
+        emit("error", (str(e) if type(e) is RuntimeError else f"{type(e).__name__}: {e}")[:300]); os._exit(1)
     os._exit(0)      # stdin okuyan iş parçacığı kapanışı bekletmesin
 
 

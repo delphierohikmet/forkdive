@@ -2,7 +2,7 @@
 import os, sys
 from pathlib import Path
 
-VERSION = "1.0.0"
+VERSION = "1.0.0"  # x-release-please-version
 FROZEN = bool(getattr(sys, "frozen", False))
 HERE = Path(__file__).resolve().parent
 EXE = ".exe" if sys.platform == "win32" else ""

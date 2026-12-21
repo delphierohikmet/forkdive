@@ -159,39 +159,75 @@ def key(vk, up):
     _send(3 if up else 2, code)
 
 
+def _sym(ch):
+    return {"\n": 0xff0d, "\r": 0xff0d, "\t": 0xff09}.get(ch) or (ord(ch) if ord(ch) < 256 else ord(ch) | 0x1000000)
+
+
+def _layout(rows, first):
+    """What the current layout can type by itself: keysym -> (keycode, needs Shift). Later keys do not replace earlier ones."""
+    out = {}
+    for level in (0, 1):
+        for n, row in enumerate(rows):
+            if len(row) > level and row[level]:
+                out.setdefault(row[level], (first + n, bool(level)))
+        if level == 0:                                    # a letter key may list only its small form
+            for n, row in enumerate(rows):
+                if len(row) > 1 and not row[1] and 97 <= row[0] <= 122:
+                    out.setdefault(row[0] - 32, (first + n, True))
+    return out
+
+
 def write(text):
-    # Borrow an unused keycode for Unicode, restoring the original mapping even on abort.
+    """Type text. Characters the layout lacks are lent to unused keycodes.
+
+    Programs read the changed layout some time after the server has it. So a keycode never changes its meaning
+    between two key presses: characters are lent in groups, with a pause before and after each group.
+    """
     import hands
     db = _db()
-    limit = db.display.info.max_keycode
-    first = db.display.info.min_keycode
-    rows = db.get_keyboard_mapping(first, limit-first+1)
-    code = next((n for n in range(limit, first-1, -1) if not any(rows[n-first])), None)
-    if not code:
+    first, limit = db.display.info.min_keycode, db.display.info.max_keycode
+    rows = db.get_keyboard_mapping(first, limit - first + 1)
+    spare = [first + n for n, row in enumerate(rows) if not any(row)]
+    if not spare:
         raise ValueError("X11 has no spare keycode for text input")
-    home = _active()
+    state = db.screen().root.query_pointer().mask
+    known = {} if state & 0x6002 else _layout(rows, first)      # Caps Lock or a second layout is active: lend everything
+    shift = db.keysym_to_keycode(0xffe1)
+    text = text[:4000]; home = _active(); at = 0; lent = set()
     try:
-        for ch in text[:4000]:
-            hands.check()
-            if _active() != home:
-                raise ValueError("Focus changed while typing")
-            # This connection does not subscribe to window events. Drain MappingNotify
-            # broadcasts so a long typing session does not grow its queue indefinitely.
-            while db.pending_events():
-                db.next_event()
-            sym = {"\n": 0xff0d, "\r": 0xff0d, "\t": 0xff09}.get(ch, ord(ch))
-            if 255 < sym and ch not in "\n\r\t":
-                sym |= 0x1000000
-            db.change_keyboard_mapping(code, [(sym, sym)])
-            db.sync()
-            try:
-                _send(2, code)
-            finally:
-                _send(3, code)
-            hands.pause(.015)
+        while at < len(text):
+            keys, end = {}, at
+            while end < len(text):
+                sym = _sym(text[end])
+                if sym not in known and sym not in keys:
+                    if len(keys) == len(spare): break
+                    keys[sym] = spare[len(keys)]
+                end += 1
+            if keys:
+                if lent: time.sleep(.15)
+                for sym, code in keys.items():
+                    db.change_keyboard_mapping(code, [(sym, sym)]); lent.add(code)
+                db.sync(); time.sleep(.15)
+            for ch in text[at:end]:
+                hands.check()
+                if _active() != home:
+                    raise ValueError("Focus changed while typing")
+                while db.pending_events(): db.next_event()      # layout notices would pile up
+                sym = _sym(ch)
+                code, upper = (keys[sym], False) if sym in keys else known[sym]
+                if upper: _send(2, shift)
+                try:
+                    _send(2, code)
+                finally:
+                    _send(3, code)
+                    if upper: _send(3, shift)
+                hands.pause(.012)
+            at = end
     finally:
-        db.change_keyboard_mapping(code, [tuple(rows[code-first])])
-        db.sync()
+        if lent:
+            time.sleep(.15)
+            for code in lent: db.change_keyboard_mapping(code, [tuple(rows[code - first])])
+            db.sync()
 
 
 def permissions():

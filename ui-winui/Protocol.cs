@@ -42,7 +42,7 @@ public abstract record CoreEvent
     public sealed record Settings(SettingsState State) : CoreEvent;
 }
 
-/// <summary>JSON-line protocol between forkdive-ui.exe and forkdive.py --core (see .team/PLAN.md).</summary>
+/// <summary>JSON-line protocol between forkdive-ui.exe and forkdive.py --core (see desktop/PROTOCOL.md).</summary>
 public static class Protocol
 {
     static string Str(JsonObject o, string key, string fallback = "") =>

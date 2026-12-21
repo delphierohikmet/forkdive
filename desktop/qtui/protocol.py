@@ -1,6 +1,6 @@
 """JSON-line protocol between the Qt UI and ``forkdive --core``.
 
-Mirrors ``ui-winui/Protocol.cs`` and the current protocol in ``.team/PLAN.md``.
+Mirrors ``ui-winui/Protocol.cs`` and ``desktop/PROTOCOL.md``.
 """
 from __future__ import annotations
 

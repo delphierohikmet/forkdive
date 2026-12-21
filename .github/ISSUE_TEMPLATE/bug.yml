@@ -1,0 +1,17 @@
+name: Something is wrong
+description: It crashed, clicked the wrong thing or did nothing
+labels: [bug]
+body:
+  - type: textarea
+    attributes: { label: "What happened?", description: "What did you ask for, what did you expect, and what did it do? Remove anything private from screenshots." }
+    validations: { required: true }
+  - type: dropdown
+    attributes: { label: System, options: [Windows 11, Windows 10, macOS, Linux on Wayland, Linux on X11] }
+    validations: { required: true }
+  - type: input
+    attributes: { label: Version and desktop, placeholder: "Forkdive 1.0.0, Ubuntu 24.04, GNOME 46, two monitors" }
+    validations: { required: true }
+  - type: dropdown
+    attributes: { label: Model, options: [ChatGPT through Codex CLI, Claude through Claude Code, Not related] }
+  - type: textarea
+    attributes: { label: Log, description: "engine.log, from %APPDATA%\\Forkdive, ~/Library/Application Support/Forkdive or ~/.config/forkdive. Read it before you paste it.", render: text }

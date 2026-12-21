@@ -1,6 +1,6 @@
-"""Çekirdek ile arayüz arasındaki boru. Protokol .team/PLAN.md içinde.
+"""Çekirdek ile arayüz arasındaki boru. Protokol PROTOCOL.md içinde.
 
-Sunucu adı ForkdiveCore (\\\\.\\pipe\\ForkdiveCore), tek istemci, UTF-8 JSON satırları.
+Sunucu adı ForkdiveCore (\\\\.\\pipe\\ForkdiveCore), birden çok istemci olabilir, UTF-8 JSON satırları.
 """
 import json, os, queue, threading
 import live, prefs
@@ -16,7 +16,7 @@ class Bridge(QObject):
     def __init__(self, app, core):
         super().__init__()
         self.app, self.core = app, core
-        self.sock, self.buf, self.last, self.options = None, b"", None, None
+        self.socks, self.last, self.options = {}, None, None      # socket -> unfinished line
         self.inbox = queue.Queue()
         core.emit = self.emit
         core.changed.connect(self.push)
@@ -30,25 +30,25 @@ class Bridge(QObject):
     # --- bağlantı ---
     def accept(self):
         s = self.server.nextPendingConnection()
-        if self.sock is not None: self.sock.disconnectFromServer()
-        self.sock, self.buf, self.last = s, b"", None
+        self.socks[s], self.last = b"", None
         s.readyRead.connect(lambda: self.read(s))
         s.disconnected.connect(lambda: self.dropped(s))
         self.send_settings(); self.refresh_options(); self.push()
 
     def dropped(self, s):
-        if self.sock is s:
-            self.sock = None
-            if not self.core.closing: self.core.stop()
+        """The last interface is gone: nobody could stop the work any more, so stop it."""
+        if self.socks.pop(s, None) is None: return
+        if not self.socks and not self.core.closing: self.core.stop()
         s.deleteLater()
 
     def emit(self, msg):
-        if self.sock is None or self.sock.state() != QLocalSocket.ConnectedState: return
-        self.sock.write(json.dumps(msg, ensure_ascii=False).encode("utf8") + b"\n"); self.sock.flush()
+        line = json.dumps(msg, ensure_ascii=False).encode("utf8") + b"\n"
+        for s in list(self.socks):
+            if s.state() == QLocalSocket.ConnectedState: s.write(line); s.flush()
 
     def push(self):
         snap = self.core.snapshot()
-        if self.sock is not None and snap != self.last:
+        if self.socks and snap != self.last:
             self.last = snap; self.emit(snap)
 
     def tick(self):
@@ -71,9 +71,8 @@ class Bridge(QObject):
 
     # --- komutlar ---
     def read(self, s):
-        self.buf += bytes(s.readAll())
-        while b"\n" in self.buf:
-            line, self.buf = self.buf.split(b"\n", 1)
+        *lines, self.socks[s] = (self.socks.get(s, b"") + bytes(s.readAll())).split(b"\n")
+        for line in lines:
             try: msg = json.loads(line.decode("utf8"))
             except ValueError: continue
             try: self.command(msg)
@@ -94,4 +93,8 @@ class Bridge(QObject):
         elif c == "quit": self.quit()
 
     def quit(self):
-        self.emit({"t": "quit"}); QTimer.singleShot(50, self.app.quit)
+        self.emit({"t": "quit"}); QTimer.singleShot(50, self.leave)
+
+    def leave(self):
+        for s in list(self.socks): self.socks.pop(s); s.disconnectFromServer()
+        self.server.close(); self.app.quit()

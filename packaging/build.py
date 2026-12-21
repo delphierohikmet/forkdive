@@ -1,6 +1,6 @@
 """Forkdive paketleri. Kullanım: python packaging/build.py speech|app|package   (depo kökünden, sırayla)
 
-Windows: dist-app/Forkdive-1.0.0-windows-x64.exe · macOS: …-macos-arm64.dmg · Linux: …-linux-x86_64.AppImage ve .deb
+Windows: dist-app/Forkdive-windows-x64.exe · macOS: …-macos-arm64.dmg · Linux: …-linux-x86_64.AppImage ve .deb
 """
 import os, shutil, subprocess, sys
 from pathlib import Path
@@ -56,7 +56,7 @@ def mac():
     run("codesign", "--verify", "--deep", "--strict", app_)
     shutil.rmtree(stage, ignore_errors=True); stage.mkdir()
     run("ditto", app_, stage / "Forkdive.app"); (stage / "Applications").symlink_to("/Applications")
-    run("hdiutil", "create", "-volname", "Forkdive", "-srcfolder", stage, "-ov", "-format", "UDZO", OUT / f"Forkdive-{V}-macos-arm64.dmg")
+    run("hdiutil", "create", "-volname", "Forkdive", "-srcfolder", stage, "-ov", "-format", "UDZO", OUT / f"Forkdive-macos-arm64.dmg")
 
 
 DESKTOP = """[Desktop Entry]
@@ -94,13 +94,13 @@ Description: Voice agent that sees the screen and works the mouse and keyboard
  Hold a key, say what you want, and Forkdive opens apps, types and clicks.
  It uses your own Codex CLI or Claude Code sign-in.
 """, "utf8")
-    run("dpkg-deb", "--root-owner-group", "-Zxz", "--build", tree, OUT / f"Forkdive-{V}-linux-x86_64.deb")
+    run("dpkg-deb", "--root-owner-group", "-Zxz", "--build", tree, OUT / f"Forkdive-linux-x86_64.deb")
 
     image = BUILD / "AppDir"; shutil.rmtree(image, ignore_errors=True)
     shutil.copytree(lib, image / "opt/forkdive", symlinks=True)
     (image / "AppRun").write_text('#!/bin/sh\nexec "${APPDIR:-$(dirname "$(readlink -f "$0")")}/opt/forkdive/forkdive" "$@"\n'); (image / "AppRun").chmod(0o755)
     (image / f"{name}.desktop").write_text(DESKTOP, "utf8"); shutil.copy(ROOT / "packaging/forkdive-512.png", image / f"{name}.png")
-    run(os.environ.get("APPIMAGETOOL", "appimagetool"), "--appimage-extract-and-run", image, OUT / f"Forkdive-{V}-linux-x86_64.AppImage", env={**os.environ, "ARCH": "x86_64"})
+    run(os.environ.get("APPIMAGETOOL", "appimagetool"), "--appimage-extract-and-run", image, OUT / f"Forkdive-linux-x86_64.AppImage", env={**os.environ, "ARCH": "x86_64"})
 
 
 if __name__ == "__main__":

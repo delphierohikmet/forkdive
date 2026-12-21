@@ -2,16 +2,25 @@ name: build
 on:
   push:
     branches: [main]
-    tags: ["v*"]
   pull_request:
+    types: [opened, edited, synchronize, reopened]
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
   group: ${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
+  title:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    steps:
+      - env: { TITLE: "${{ github.event.pull_request.title }}" }
+        run: |
+          echo "$TITLE" | grep -qE '^(feat|fix|perf|revert|docs|test|ci|build|refactor|style|chore)(\([^)]+\))?!?: .+' && exit 0
+          echo "::error::Start the title with feat:, fix:, docs: or another type from CONTRIBUTING.md"; exit 1
   build:
+    if: github.event.action != 'edited'
     strategy:
       fail-fast: false
       matrix:
@@ -89,18 +98,27 @@ jobs:
         if: always()
         with: { name: "screen-${{ matrix.name }}", path: screenshot.png }
       - uses: actions/upload-artifact@v7
-        with: { name: "${{ matrix.name }}", path: dist-app/*, if-no-files-found: error }
+        with: { name: "installer-${{ matrix.name }}", path: dist-app/*, if-no-files-found: error }
+  # Keeps one release pull request up to date. Once it is merged, and only after every check above passed, publishes the release.
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name == 'push'
     needs: build
     runs-on: ubuntu-24.04
-    permissions: { contents: write }
+    permissions: { contents: write, pull-requests: write, issues: write }
     steps:
+      - uses: googleapis/release-please-action@v5
+        id: release
+        with: { config-file: .github/release-please.json, manifest-file: .github/release-please-manifest.json }
       - uses: actions/checkout@v7
+        if: steps.release.outputs.release_created == 'true'
       - uses: actions/download-artifact@v8
-        with: { path: files, merge-multiple: true }
-      - run: rm -f files/screenshot.png
-      - run: |
-          cd files && sha256sum Forkdive-* > SHA256SUMS && cd ..
-          gh release create "$GITHUB_REF_NAME" files/* --draft --title "Forkdive ${GITHUB_REF_NAME#v}" --notes-file packaging/notes.md
-        env: { GH_TOKEN: "${{ github.token }}" }
+        if: steps.release.outputs.release_created == 'true'
+        with: { path: files, pattern: installer-*, merge-multiple: true }
+      - name: Add the installers and how to install them
+        if: steps.release.outputs.release_created == 'true'
+        env: { GH_TOKEN: "${{ github.token }}", TAG: "${{ steps.release.outputs.tag_name }}" }
+        run: |
+          (cd files && sha256sum Forkdive-* > SHA256SUMS)
+          gh release upload "$TAG" files/* --clobber
+          { gh release view "$TAG" --json body --jq .body; cat packaging/notes.md; } > notes
+          gh release edit "$TAG" --notes-file notes

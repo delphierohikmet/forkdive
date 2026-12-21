@@ -21,7 +21,7 @@ def target(out):
     def at(x): p = x.mapToGlobal(QPoint(x.width() // 2, x.height() // 2)); k = x.devicePixelRatioF() if sys.platform == "win32" else 1; return [p.x() * k, p.y() * k]
     def tell():
         tmp = Path(out + ".tmp")
-        tmp.write_text(json.dumps({"one": at(one), "two": at(two), "button": at(button), "a": one.text(), "b": two.text(), "seen": seen}), "utf8")
+        tmp.write_text(json.dumps({"one": at(one), "two": at(two), "button": at(button), "a": one.text(), "b": two.text(), "sel": two.selectedText(), "seen": seen}), "utf8")
         os.replace(tmp, out)
     t = QTimer(); t.timeout.connect(tell); t.start(100); QTimer.singleShot(60000, app.quit); app.exec()
 

@@ -45,6 +45,7 @@
       <a href="#how">{{nav_how}}</a>
       <a href="#privacy">{{nav_privacy}}</a>
       <a href="#faq">{{nav_faq}}</a>
+      <a href="https://github.com/delphierohikmet/forkdive">GitHub</a>
     </nav>
     <details class="lang" id="lang">
       <summary><span class="hidden">{{language}}: </span>{{language_name}}</summary>
@@ -55,7 +56,7 @@
   <div class="pitch">
     <p>{{description}}</p>
     <div>
-      <a class="button" href="#how">{{nav_how}}</a>
+      <a class="button" href="#download">{{download}}</a>
       <p class="when">{{when1}}<br>{{when2}}</p>
     </div>
   </div>
@@ -122,11 +123,17 @@
 </section>
 </main>
 
-<footer class="end panel">
+<footer class="end panel" id="download">
   <div class="big" aria-hidden="true"><!--mark--></div>
   <div class="end-text">
     <h2>{{end_title}}</h2>
     <p>{{end_text}}</p>
+    <ul class="files">
+      <li><a class="button" href="https://github.com/delphierohikmet/forkdive/releases/latest/download/Forkdive-windows-x64.exe">Windows</a><small>10, 11 · x64</small></li>
+      <li><a class="button" href="https://github.com/delphierohikmet/forkdive/releases/latest/download/Forkdive-macos-arm64.dmg">macOS</a><small>14+ · Apple silicon</small></li>
+      <li><a class="button" href="https://github.com/delphierohikmet/forkdive/releases/latest/download/Forkdive-linux-x86_64.deb">Ubuntu, Debian</a><small>.deb · x64</small></li>
+      <li><a class="button" href="https://github.com/delphierohikmet/forkdive/releases/latest/download/Forkdive-linux-x86_64.AppImage">Linux</a><small>AppImage · x64</small></li>
+    </ul>
   </div>
   <p class="small">{{legal}} {{made_by}} <a href="https://zers.dev">zers</a>.</p>
 </footer>
