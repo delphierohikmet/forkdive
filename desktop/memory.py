@@ -1,0 +1,60 @@
+"""Forkdive'ın kısa belleği: son istekler ve nasıl bittikleri. "Devam et", "onu kapat" gibi sözler bununla anlaşılır.
+
+Dosya yalnızca bu bilgisayarda durur: %APPDATA%\\Forkdive\\session.json. "Yeni konuşma" siler. Ekran görüntüsü saklanmaz.
+"""
+import json, os, time
+import userdata
+
+FILE = userdata.DIR / "session.json"
+KEEP, SHOW, STALE = 30, 8, 12 * 3600
+STATES = {"done": "finished", "stopped": "stopped by the user", "failed": "failed", "active": "cut off when Forkdive closed", "waiting": "waiting for an answer"}
+
+
+class Memory:
+    def __init__(self, file=FILE):
+        self.file, self.items, self.open = file, [], None
+        try:
+            data = json.loads(file.read_text("utf8"))
+            self.items = [i for i in data if isinstance(i, dict) and isinstance(i.get("asked"), list)][-KEEP:]
+        except (OSError, ValueError, TypeError):
+            pass
+
+    @property
+    def waiting(self):
+        return self.open is not None and self.open["state"] == "waiting"
+
+    def begin(self, requests):
+        if self.waiting:
+            self.open.update(asked=list(requests), state="active")
+        else:
+            self.open = {"time": time.time(), "asked": list(requests), "state": "active", "result": ""}
+            self.items = (self.items + [self.open])[-KEEP:]
+        self.save()
+
+    def end(self, state, result, log=()):
+        if not self.open: return
+        self.open.update(state=state, result=str(result)[:400])
+        if state != "done" and log: self.open["last"] = [str(x)[:160] for x in list(log)[-4:]]
+        if state != "waiting": self.open = None
+        self.save()
+
+    def text(self):
+        """Modele verilecek özet (süren görev hariç, yalnızca son saatler)."""
+        out = []
+        for i in [i for i in self.items if i is not self.open and time.time() - i.get("time", 0) < STALE][-SHOW:]:
+            line = f"- User: {' / '.join(i['asked'])[:300]} -> {STATES.get(i.get('state'), 'ended')}"
+            if i.get("result"): line += f": {i['result'][:240]}"
+            if i.get("last"): line += f" (last actions: {'; '.join(i['last'])[:300]})"
+            out.append(line)
+        return "\n".join(out)
+
+    def clear(self):
+        self.items, self.open = [], None; self.save()
+
+    def save(self):
+        try:
+            self.file.parent.mkdir(parents=True, exist_ok=True)
+            tmp = self.file.with_suffix(".tmp")
+            tmp.write_text(json.dumps(self.items, ensure_ascii=False), "utf8"); os.replace(tmp, self.file)
+        except OSError:
+            pass

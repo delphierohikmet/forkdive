@@ -1,0 +1,5 @@
+bin/
+obj/
+publish/
+Tests/bin/
+Tests/obj/

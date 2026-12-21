@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Window
+    x:Class="ForkdiveUI.SettingsWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:ForkdiveUI"
+    Title="Forkdive Ayarları">
+    <Grid Padding="24,20,24,20" RowSpacing="18">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <StackPanel Orientation="Horizontal" Spacing="10">
+            <local:Mark Width="26" Height="26" />
+            <TextBlock Text="Ayarlar" Style="{StaticResource SubtitleTextBlockStyle}" VerticalAlignment="Center" />
+        </StackPanel>
+
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+            <StackPanel Spacing="18" Margin="0,0,16,0">
+                <TextBlock x:Name="Scanning" Text="CLI'lar aranıyor…" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                <TextBlock x:Name="ErrorText" Foreground="{ThemeResource SystemFillColorCriticalBrush}" TextWrapping="Wrap" Visibility="Collapsed" />
+
+                <StackPanel x:Name="BrainSection" Spacing="6" Visibility="Collapsed">
+                    <TextBlock Text="Beyin" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                    <TextBlock Text="Forkdive senin bilgisayarındaki CLI'ı ve kendi aboneliğini kullanır; anahtar saklamaz."
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" FontSize="12" />
+                    <RadioButtons x:Name="Brains" SelectionChanged="OnBrainChanged" />
+                </StackPanel>
+
+                <StackPanel x:Name="CodexSection" Spacing="6" Visibility="Collapsed">
+                    <TextBlock Text="ChatGPT modeli" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                    <ComboBox x:Name="CodexModels" MinWidth="280" SelectionChanged="OnCodexChanged" />
+                </StackPanel>
+
+                <StackPanel x:Name="ClaudeSection" Spacing="6" Visibility="Collapsed">
+                    <TextBlock Text="Claude modeli" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                    <ComboBox x:Name="ClaudeModels" MinWidth="280" SelectionChanged="OnClaudeChanged" />
+                </StackPanel>
+
+                <StackPanel x:Name="EffortSection" Spacing="6" Visibility="Collapsed">
+                    <TextBlock Text="Hız" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                    <SelectorBar x:Name="Efforts" SelectionChanged="OnEffortChanged" />
+                </StackPanel>
+
+                <StackPanel x:Name="CursorSection" Spacing="6" Visibility="Collapsed">
+                    <TextBlock Text="İmleç hızı" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                    <SelectorBar x:Name="Cursors" SelectionChanged="OnCursorChanged" />
+                </StackPanel>
+
+                <StackPanel Spacing="6">
+                    <TextBlock Text="Bas-konuş tuşu" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                    <TextBlock Text="Basılı tutarken dinler, bırakınca gönderir. Klavye tuşu ya da fare yan tuşu olabilir."
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" FontSize="12" />
+                    <StackPanel Orientation="Horizontal" Spacing="10">
+                        <Border CornerRadius="6" Padding="12,6" MinWidth="120"
+                                Background="{ThemeResource ControlFillColorDefaultBrush}"
+                                BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}" BorderThickness="1">
+                            <TextBlock x:Name="PttLabel" Text="F8" FontWeight="SemiBold" />
+                        </Border>
+                        <Button x:Name="PttChange" Content="Değiştir" Click="OnPttChange" />
+                    </StackPanel>
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+
+        <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+            <Button Content="CLI'ları yeniden tara" Click="OnRefresh" />
+            <Button Content="Kapat" Style="{StaticResource AccentButtonStyle}" Click="OnClose" />
+        </StackPanel>
+    </Grid>
+</Window>

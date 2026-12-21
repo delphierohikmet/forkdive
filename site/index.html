@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="{{lang}}" dir="{{dir}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{title}}</title>
+<meta name="description" content="{{description}}">
+<link rel="canonical" href="{{url}}">
+<!--alternates-->
+<meta property="og:title" content="Forkdive">
+<meta property="og:description" content="{{h1a}} {{h1b}}">
+<meta property="og:type" content="website">
+<meta property="og:url" content="{{url}}">
+<meta property="og:image" content="https://forkdive.zers.dev/img/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#F4F7F8">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="preload" href="/fonts/funnel-display.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/funnel-sans.woff2" as="font" type="font/woff2" crossorigin>
+<script>
+(function (r) {
+  // First visit to the English page: go to the visitor's own language. A choice in the menu wins from then on.
+  try {
+    var own = (navigator.language || '').slice(0, 2)
+    if (location.pathname === '/' && !localStorage.getItem('lang') && own !== 'en' && /*languages*/.indexOf(own) > 0)
+      return location.replace('/' + own + '/' + location.hash)
+  } catch (e) {}
+  r.classList.add('js')
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) r.dataset.ready = ''
+})(document.documentElement)
+</script>
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/loader.css">
+<script src="/loader.js" defer></script>
+<script src="/main.js" defer></script>
+</head>
+<body>
+<div class="loader" id="loader" aria-hidden="true"><!--mark--></div>
+<a class="skip" href="#main">{{skip}}</a>
+
+<div class="hero panel">
+  <header class="top">
+    <a class="brand" href="{{url}}"><!--mark-->Forkdive</a>
+    <nav aria-label="Main">
+      <a href="#how">{{nav_how}}</a>
+      <a href="#privacy">{{nav_privacy}}</a>
+      <a href="#faq">{{nav_faq}}</a>
+    </nav>
+    <details class="lang" id="lang">
+      <summary><span class="hidden">{{language}}: </span>{{language_name}}</summary>
+      <ul><!--languages--></ul>
+    </details>
+  </header>
+  <h1>{{h1a}} <br>{{h1b}}</h1>
+  <div class="pitch">
+    <p>{{description}}</p>
+    <div>
+      <a class="button" href="#how">{{nav_how}}</a>
+      <p class="when">{{when1}}<br>{{when2}}</p>
+    </div>
+  </div>
+  <picture class="water">
+    <source type="image/webp" srcset="/img/pointer-900.webp 900w, /img/pointer-1400.webp 1400w, /img/pointer-2000.webp 2000w" sizes="(max-width: 700px) 240vw, (max-width: 1430px) 100vw, 1400px">
+    <img src="/img/pointer.jpg" width="2000" height="1000" fetchpriority="high" alt="{{image_alt}}">
+  </picture>
+</div>
+
+<main id="main">
+
+<section class="how" id="how">
+  <h2>{{how_title}}</h2>
+  <ol>
+    <li><h3>{{how1_title}}</h3><p>{{how1_text}}</p></li>
+    <li><h3>{{how2_title}}</h3><p>{{how2_text}}</p></li>
+    <li><h3>{{how3_title}}</h3><p>{{how3_text}}</p></li>
+    <li><h3>{{how4_title}}</h3><p>{{how4_text}}</p></li>
+  </ol>
+</section>
+
+<section class="plan panel">
+  <h2>{{plan_title}}</h2>
+  <div>
+    <p>{{plan_text1}}</p>
+    <p>{{plan_text2}}</p>
+  </div>
+</section>
+
+<section class="privacy panel" id="privacy">
+  <h2>{{privacy_title}}</h2>
+  <div class="sides">
+    <div>
+      <h3>{{stays_title}}</h3>
+      <ul>
+        <li>{{stays1}}</li>
+        <li>{{stays2}}</li>
+        <li>{{stays3}}</li>
+      </ul>
+    </div>
+    <div>
+      <h3>{{goes_title}}</h3>
+      <ul>
+        <li>{{goes1}}</li>
+        <li>{{goes2}}</li>
+        <li>{{goes3}}</li>
+      </ul>
+    </div>
+  </div>
+  <p class="warn">{{privacy_warning}}</p>
+</section>
+
+<section class="faq" id="faq">
+  <h2>{{faq_title}}</h2>
+  <div>
+    <details><summary>{{faq1_q}}</summary><p>{{faq1_a}}</p></details>
+    <details><summary>{{faq2_q}}</summary><p>{{faq2_a}}</p></details>
+    <details><summary>{{faq3_q}}</summary><p>{{faq3_a}}</p></details>
+    <details><summary>{{faq4_q}}</summary><p>{{faq4_a}}</p></details>
+    <details><summary>{{faq5_q}}</summary><p>{{faq5_a}}</p></details>
+    <details><summary>{{faq6_q}}</summary><p>{{faq6_a}}</p></details>
+    <details><summary>{{faq7_q}}</summary><p>{{faq7_a}}</p></details>
+  </div>
+</section>
+</main>
+
+<footer class="end panel">
+  <div class="big" aria-hidden="true"><!--mark--></div>
+  <div class="end-text">
+    <h2>{{end_title}}</h2>
+    <p>{{end_text}}</p>
+  </div>
+  <p class="small">{{legal}} {{made_by}} <a href="https://zers.dev">zers</a>.</p>
+</footer>
+</body>
+</html>

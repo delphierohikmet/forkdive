@@ -1,0 +1,77 @@
+name: build
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-2025, name: windows }
+          - { os: ubuntu-24.04, name: linux }
+          - { os: macos-15, name: macos }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    defaults: { run: { shell: bash } }
+    env: { PYTHONUTF8: "1" }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.13", cache: pip, cache-dependency-path: packaging/requirements*.txt }
+      - name: Linux packages
+        if: matrix.name == 'linux'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq $(cat packaging/apt-build.txt)
+          curl -fsSL -o "$RUNNER_TEMP/appimagetool" https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+          chmod +x "$RUNNER_TEMP/appimagetool"
+          echo "APPIMAGETOOL=$RUNNER_TEMP/appimagetool" >> "$GITHUB_ENV"
+          echo "PORTAUDIO=/usr/lib/x86_64-linux-gnu/libportaudio.so.2" >> "$GITHUB_ENV"
+      - name: Windows packages
+        if: matrix.name == 'windows'
+        shell: pwsh
+        run: |
+          $v = '1.4.363.0'
+          Invoke-WebRequest "https://sdk.lunarg.com/sdk/download/$v/windows/vulkansdk-windows-X64-$v.exe" -OutFile $env:RUNNER_TEMP\vulkan.exe
+          Start-Process -Wait $env:RUNNER_TEMP\vulkan.exe -ArgumentList '--accept-licenses','--default-answer','--confirm-command','install'
+          "VULKAN_SDK=C:\VulkanSDK\$v" >> $env:GITHUB_ENV
+          "C:\VulkanSDK\$v\Bin" >> $env:GITHUB_PATH
+          if (!(Test-Path 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe')) { choco install innosetup -y --no-progress }
+      - run: python -m pip install -q -r packaging/requirements.txt
+      - name: Tests
+        run: QT_QPA_PLATFORM=offscreen python -m unittest discover -s tests -v
+      - name: Real mouse, keyboard and screen
+        run: |
+          export FORKDIVE_REAL=1
+          if [ "${{ matrix.name }}" = linux ]; then
+            xvfb-run -a -s "-screen 0 1280x800x24" bash -c 'openbox & sleep 1; XDG_SESSION_TYPE=x11 python -m unittest tests.test_osal tests.test_real -v'
+          else python -m unittest tests.test_osal tests.test_real -v; fi
+      - name: Interface tests
+        if: matrix.name == 'windows'
+        run: dotnet test ui-winui/Tests/Protocol.Tests.csproj --nologo
+      - run: python packaging/build.py speech
+      - run: python packaging/build.py app
+      - run: python packaging/build.py package
+      - name: Check the packaged app
+        run: python packaging/smoke.py
+      - uses: actions/upload-artifact@v7
+        with: { name: "${{ matrix.name }}", path: dist-app/*, if-no-files-found: error }
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { path: files, merge-multiple: true }
+      - run: |
+          cd files && sha256sum Forkdive-* > SHA256SUMS && cd ..
+          gh release create "$GITHUB_REF_NAME" files/* --draft --title "Forkdive ${GITHUB_REF_NAME#v}" --notes-file packaging/notes.md
+        env: { GH_TOKEN: "${{ github.token }}" }

@@ -1,0 +1,271 @@
+"""Motor testleri: sahte model ve sahte ellerle. Fareye, klavyeye ve ağa dokunmaz.
+
+Çalıştır: python -m unittest discover -s tests
+"""
+import asyncio, os, subprocess, sys, tempfile, threading, time, unittest
+from pathlib import Path
+from unittest import mock
+
+os.environ["APPDATA"] = tempfile.mkdtemp()
+os.environ["XDG_CONFIG_HOME"] = os.environ["XDG_DATA_HOME"] = os.environ["APPDATA"]
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "desktop"))
+import eyes, hands, memory, userdata
+
+
+class Brain:
+    name = "sahte"
+    def __init__(self, *turns): self.turns, self.prompts, self.closed = list(turns), [], 0
+    async def warm(self): pass
+    async def close(self): self.closed += 1
+    async def stream(self, prompt, frame):
+        self.prompts.append(prompt)
+        turn = self.turns.pop(0) if self.turns else "done bitti"
+        if isinstance(turn, Exception): raise turn
+        for piece in turn if isinstance(turn, list) else [turn]:
+            if isinstance(piece, float): await asyncio.sleep(piece)
+            else: yield piece
+
+
+class EngineTest(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        self.out, self.did = [], []
+        memory.FILE.unlink(missing_ok=True)
+        self.saved = {n: getattr(hands, n) for n in ("grab", "thumb", "displays", "cursor", "front", "windows", "Watcher", "release_all")}
+        self.emit, self.perform, self.settle = eyes.emit, eyes.perform, eyes.settle
+        test = self
+        class Watcher:
+            def __init__(w, on_user, on_stop): w.on_user, w.on_stop, w.last = on_user, on_stop, -1e9; test.watch = w
+            def quiet(w): return time.monotonic() - w.last
+            def on(w): return True
+            def off(w): return True
+            def touch(w): w.last = time.monotonic(); w.on_user()
+        hands.Watcher = Watcher
+        hands.grab = lambda rect, edge: hands.Shot(b"x", 1000, 500, rect)
+        hands.thumb = lambda rect: bytes(96 * 54)
+        hands.displays = lambda: [(0, 0, 2000, 1000)]
+        hands.cursor = lambda: (10, 10)
+        hands.front = lambda: None
+        hands.windows = lambda: []
+        hands.release_all = lambda: test.did.append("release")
+        eyes.emit = lambda k, t="": test.out.append((k, t))
+        def perform(verb, arg, shot):
+            if verb == "wait": hands.pause(arg[0])
+            if verb == "click": shot.to_screen(*arg)
+            test.did.append(eyes.describe(verb, arg))
+        eyes.perform = perform
+        async def settle(*a): pass
+        eyes.settle = settle
+
+    def tearDown(self):
+        for n, v in self.saved.items(): setattr(hands, n, v)
+        eyes.emit, eyes.perform, eyes.settle = self.emit, self.perform, self.settle
+        hands.resume()
+
+    async def go(self, brain, script, until=1, timeout=6):
+        """script: (gecikme, işlev) listesi. until kadar bitiş olayı görünene dek bekler."""
+        e = eyes.Engine(brain, "claude"); serve = asyncio.ensure_future(e.serve())
+        async def drive():
+            for delay, fn in script: await asyncio.sleep(delay); fn(e)
+        d = asyncio.ensure_future(drive())
+        end = time.monotonic() + timeout
+        ends = lambda: [o for o in self.out if o[0] in ("done", "ask", "stopped", "error")]
+        while (len(ends()) < until or not d.done()) and time.monotonic() < end and not serve.done(): await asyncio.sleep(0.01)
+        await asyncio.sleep(0.03); serve.cancel()
+        self.assertGreaterEqual(len(ends()), until, self.out)
+        return e
+
+    goal = staticmethod(lambda text: lambda e: e.message({"c": "goal", "text": text}))
+
+    async def test_lines_run_while_the_model_is_still_writing(self):
+        b = Brain(["click 10 20\ncli", 0.3, "ck 30 40\n", "done tamam"])
+        t = {}
+        orig = eyes.perform
+        eyes.perform = lambda *a: (t.setdefault(len(t), time.monotonic()), orig(*a))
+        await self.go(b, [(0, self.goal("tıkla"))])
+        self.assertEqual(self.did[:2], ["click 10 20", "click 30 40"])
+        self.assertGreater(t[1] - t[0], 0.25)
+        self.assertIn(("done", "tamam"), self.out)
+
+    async def test_tabs_are_listed_by_full_name_and_picked_by_number(self):
+        import tabs
+        old = tabs.read
+        tabs.read = lambda hwnds, timeout=0.4: [tabs.Tab(1, "YouTube premi - Google'da Ara", True, None),
+                                                tabs.Tab(1, "Deniz - YouTube - Bellek kullanımı - 19,4 MB", False, None)]
+        try:
+            b = Brain("tab 2\nclick 1 1\n", "done YouTube açık")
+            await self.go(b, [(0, self.goal("YouTube sekmesine dön"))])
+        finally: tabs.read = old
+        self.assertIn("1* YouTube premi - Google'da Ara", b.prompts[0])
+        self.assertIn("2 Deniz - YouTube  [", b.prompts[0])
+        self.assertEqual([d for d in self.did if d != "release"], ["tab 2"])       # sonraki satır yeni görüntüyü beklemeli
+        self.assertIn("tab Deniz - YouTube", b.prompts[1])
+
+    async def test_show_refuses_a_name_that_is_a_tab(self):
+        import tabs
+        shot = hands.Shot(b"", 10, 10, (0, 0, 10, 10)); shot.tabs = [tabs.Tab(1, "YouTube premi - Google'da Ara", True, None)]
+        with self.assertRaises(ValueError): self.perform("show", "YouTube", shot)
+
+    async def test_new_words_steer_the_running_task(self):
+        b = Brain(["wait 5\nclick 1 1\n"], "click 2 2\ndone oldu")
+        e = await self.go(b, [(0, self.goal("müzik aç")), (0.2, self.goal("caz olsun"))])
+        self.assertNotIn("click 1 1", self.did)
+        self.assertIn("click 2 2", self.did)
+        self.assertIn("- müzik aç\n- caz olsun", b.prompts[1])
+        self.assertEqual([o for o in self.out if o[0] == "done"], [("done", "oldu")])   # tek görev, tek bitiş
+        self.assertFalse(e.wake.is_set())
+
+    async def test_words_that_arrive_as_the_turn_ends_are_not_lost(self):
+        b = Brain([0.15, "done ilk"], "done ikinci")
+        await self.go(b, [(0, self.goal("a")), (0.05, self.goal("b"))])
+        self.assertEqual([o for o in self.out if o[0] == "done"], [("done", "ikinci")])
+
+    async def test_user_input_drops_the_rest_and_waits(self):
+        b = Brain("wait 4\nclick 9 9\n", "done devam ettim")
+        await self.go(b, [(0, self.goal("yap")), (0.2, lambda e: self.watch.touch())])
+        self.assertNotIn("click 9 9", self.did)
+        kinds = [k for k, _ in self.out]
+        self.assertLess(kinds.index("paused"), kinds.index("resumed"))
+        self.assertIn("The user used the mouse", b.prompts[1])
+
+    async def test_stop_is_immediate_and_releases(self):
+        b = Brain("wait 8\n")
+        t0 = time.monotonic()
+        await self.go(b, [(0, self.goal("oyna")), (0.2, lambda e: e.stop())])
+        self.assertLess(time.monotonic() - t0, 1)
+        self.assertEqual([k for k, _ in self.out if k in ("done", "stopped")], ["stopped"])
+        self.assertIn("release", self.did)
+
+    async def test_request_right_after_stop_still_runs(self):
+        b = Brain("wait 8\n", "done ikinci iş")
+        def both(e): e.stop(); self.goal("yeni iş")(e)
+        await self.go(b, [(0, self.goal("eski iş")), (0.2, both)], until=2)
+        self.assertEqual([k for k, _ in self.out if k in ("done", "stopped")], ["stopped", "done"])
+        self.assertIn("Request: yeni iş", b.prompts[1])
+
+    async def test_stop_when_idle_is_answered(self):
+        await self.go(Brain(), [(0, lambda e: e.stop())])
+        self.assertEqual(self.out, [("stopped", "")])
+
+    async def test_question_keeps_the_task_open(self):
+        b = Brain("ask Hangi Ahmet?", "done Yazdım")
+        await self.go(b, [(0, self.goal("Ahmet'e yaz")), (0.2, self.goal("Yılmaz olan"))], until=2)
+        self.assertIn("- Ahmet'e yaz\n- Yılmaz olan", b.prompts[1])
+        self.assertEqual(len(memory.Memory().items), 1)
+
+    async def test_next_request_remembers_the_last(self):
+        b = Brain("open Paint\n", "done Paint açık", "done Kapattım")
+        await self.go(b, [(0, self.goal("Paint'i aç")), (0.3, self.goal("onu kapat"))], until=2)
+        self.assertIn("User: Paint'i aç -> finished: Paint açık", b.prompts[2])
+        self.assertIn("Request: onu kapat", b.prompts[2])
+
+    async def test_bad_command_drops_later_lines_and_tells_the_model(self):
+        b = Brain("click 5000 10\nclick 1 1\n", "done tamam")
+        await self.go(b, [(0, self.goal("x"))])
+        self.assertNotIn("click 1 1", self.did)
+        self.assertIn("outside the 1000x500 picture", b.prompts[1])
+
+    async def test_one_failed_reply_is_retried(self):
+        b = Brain(RuntimeError("koptu"), "done tamam")
+        await self.go(b, [(0, self.goal("x"))])
+        self.assertEqual(b.closed, 1); self.assertIn(("done", "tamam"), self.out)
+
+    async def test_lasting_failure_is_reported_and_the_engine_survives(self):
+        b = Brain(*[RuntimeError("koptu")] * 3, "done iyi")
+        await self.go(b, [(0, self.goal("x")), (1.6, self.goal("y"))], until=2)
+        self.assertEqual([k for k, _ in self.out if k in ("done", "error")], ["error", "done"])
+
+    async def test_chatter_without_commands_ends(self):
+        await self.go(Brain("Merhaba!", "Tabii.", "Olur."), [(0, self.goal("x"))])
+
+    async def test_clear_forgets(self):
+        b = Brain("done bir", "done iki")
+        await self.go(b, [(0, self.goal("ilk")), (0.2, lambda e: e.message({"c": "clear"})), (0, self.goal("yeni"))], until=2)
+        self.assertNotIn("ilk", b.prompts[1])
+
+
+class ParseTest(unittest.TestCase):
+    def test_commands(self):
+        for raw, want in {"click 10 20": ("click", [10, 20]), "- click 10, 20": ("click", [10, 20]), "drag 1 2 3 4 5 6": ("drag", [1, 2, 3, 4, 5, 6]),
+                          "scroll 5 5 -3": ("scroll", [5, 5, -3]), "type  Merhaba: 3 > 2": ("type", "Merhaba: 3 > 2"), "release": ("release", ""),
+                          "done": ("done", ""), "key ctrl+s": ("key", "ctrl+s"), "Tabii, bakıyorum": None, "": None}.items():
+            self.assertEqual(eyes.parse(raw), want, raw)
+        for bad in ("click 10", "drag 1 2 3", "open"):
+            with self.assertRaises(ValueError): eyes.parse(bad)
+
+    def test_quota_message_says_what_to_do(self):
+        e = RuntimeError("Codex error: You've hit your usage limit. Try again at Dec 22nd, 2026 12:29 AM.")
+        self.assertEqual(eyes.explain(e, "gpt-6.1-terra"), "gpt-6.1-terra kullanım sınırın doldu. Saat 00:29 gibi açılır. Beklemek istemezsen Ayarlar'dan Claude seç.")
+
+    def test_keys(self):
+        self.assertEqual(hands.vks("ctrl+shift+t"), [0x11, 0x10, 0x54])
+        self.assertEqual(hands.vks("alt+f4"), [0x12, 0x73])
+        with self.assertRaises(ValueError): hands.vks("ctrl+olmaz")
+
+
+class WatcherTest(unittest.TestCase):
+    """Ham girdi kayıtlarını doğrudan besler."""
+    def setUp(self):
+        self.w = object.__new__(hands.Watcher); self.seen = []
+        self.w.on_user = lambda: self.seen.append("user"); self.w.on_stop = lambda: self.seen.append("stop")
+        self.w.last = self.w.esc = -1e9; self.w.ignore = {0x77}; self.w.path = []; self.w.esc_down = False; self.w.abs = None
+        self.saved = hands.is_own; hands.is_own = lambda h: False
+    def tearDown(self): hands.is_own = self.saved
+    def mouse(self, dx, now, dev=5, btn=0):
+        self.w.feed((0).to_bytes(4, "little") + (48).to_bytes(4, "little") + dev.to_bytes(8, "little") + bytes(8)
+                    + bytes(4) + btn.to_bytes(2, "little") + bytes(6) + dx.to_bytes(4, "little", signed=True) + bytes(8), now)
+    def key(self, vk, now, dev=5, up=0):
+        self.w.feed((1).to_bytes(4, "little") + (40).to_bytes(4, "little") + dev.to_bytes(8, "little") + bytes(8)
+                    + bytes(2) + up.to_bytes(2, "little") + bytes(2) + vk.to_bytes(2, "little") + bytes(8), now)
+
+    def test_small_jitter_is_ignored_and_a_real_move_counts(self):
+        self.mouse(3, 1); self.mouse(-2, 2); self.assertEqual(self.seen, [])
+        self.mouse(-15, 3); self.mouse(-15, 3.1); self.assertEqual(self.seen, ["user"])
+    def test_our_own_input_is_ignored(self):
+        self.mouse(500, 1, dev=0); self.key(0x41, 1, dev=0); self.assertEqual(self.seen, [])
+    def test_double_escape_stops_but_holding_does_not(self):
+        self.key(0x1B, 1); self.key(0x1B, 1.05); self.key(0x1B, 1.1); self.assertEqual(self.seen, [])
+        self.key(0x1B, 1.15, up=1); self.key(0x1B, 1.25); self.assertEqual(self.seen, ["stop"])
+    def test_push_to_talk_and_modifiers_do_not_interrupt(self):
+        self.key(0x77, 1); self.key(0x11, 1); self.assertEqual(self.seen, []); self.key(0x41, 1); self.assertEqual(self.seen, ["user"])
+    def test_typing_to_forkdive_does_not_interrupt(self):
+        hands.is_own = lambda h: True; self.key(0x41, 1); self.assertEqual(self.seen, [])
+
+
+class UserDataTest(unittest.TestCase):
+    """Eski adla tutulan ayarlar ve geçmiş yeni klasöre geçer. Her süreç kendi geçici APPDATA'sını görür."""
+    def setUp(self):
+        self.base = Path(tempfile.mkdtemp()); self.old, self.new = self.base / "Freedive", self.base / "Forkdive"
+    def start(self, code="import prefs, memory; print(prefs.load()['ptt_vk'], len(memory.Memory().items))"):
+        code = f"import sys; sys.path.insert(0, {str(Path(eyes.__file__).parent)!r}); " + code
+        return subprocess.Popen([sys.executable, "-I", "-B", "-c", code], env={**os.environ, "APPDATA": str(self.base)},
+                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    def result(self, p):
+        out, err = p.communicate(timeout=30); self.assertEqual((p.returncode, err), (0, "")); return out.strip()
+    def fill(self):
+        self.old.mkdir()
+        (self.old / "settings.json").write_text('{"ptt_vk": 120}', "utf8")
+        (self.old / "session.json").write_text('[{"asked": ["a"], "state": "done"}]', "utf8")
+        (self.old / "apps.json").write_text("[]" + " " * 2_000_000, "utf8")
+    def files(self, d): return {f.name: f.read_bytes() for f in d.iterdir()}
+
+    def test_processes_starting_together_all_see_the_old_data(self):
+        self.fill(); before = self.files(self.old)
+        for p in [self.start() for _ in range(6)]: self.assertEqual(self.result(p), "120 1")
+        self.assertEqual(self.files(self.new), before); self.assertEqual(self.files(self.old), before)
+        self.assertEqual({d.name for d in self.base.iterdir()}, {"Freedive", "Forkdive"})      # yarım kopya kalmadı
+    def test_existing_new_folder_is_left_alone(self):
+        self.fill(); self.new.mkdir(); (self.new / "settings.json").write_text('{"ptt_vk": 121}', "utf8")
+        self.assertEqual(self.result(self.start()), "121 0")
+        self.assertEqual([f.name for f in self.new.iterdir()], ["settings.json"])
+    def test_first_install_starts_empty(self):
+        self.assertEqual(self.result(self.start()), "119 0"); self.assertEqual(list(self.base.iterdir()), [])
+    def test_failed_copy_is_not_left_behind(self):
+        self.fill()
+        def half(src, dst, **k): os.mkdir(dst); Path(dst, "apps.json").write_text("[]"); raise PermissionError("kilitli")
+        with mock.patch.dict(os.environ, APPDATA=str(self.base)), mock.patch.object(userdata.shutil, "copytree", half):
+            self.assertEqual(userdata.folder(), self.new)
+        self.assertEqual([d.name for d in self.base.iterdir()], ["Freedive"])
+
+
+if __name__ == "__main__":
+    unittest.main()

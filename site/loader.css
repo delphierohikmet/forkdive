@@ -1,0 +1,37 @@
+/* The mark comes together from its pieces every time the page opens. */
+.loader { display: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+  html.js:not([data-ready]) .loader {
+    position: fixed; inset: 0; z-index: 100;
+    display: grid; place-items: center;
+    background: var(--red); color: var(--white);
+    pointer-events: none;
+    animation: loader-failsafe 4.5s steps(1, end) forwards;
+  }
+  .loader svg { width: clamp(110px, 14vw, 190px); height: auto; overflow: visible; }
+
+  /* Pieces slide along the cut, alternating sides. */
+  .loader .p { --d: 1; }
+  .loader .p:nth-child(even) { --d: -1; }
+  .loader .p { animation: piece-arrive .5s var(--out) calc(var(--i) * 60ms) both; }
+  .loader.cycling .p { animation: piece-lock 1s var(--out) calc(var(--i) * 45ms) infinite; }
+  html.js:not([data-ready]) .loader.leaving { animation: loader-leave .7s var(--out) forwards; }
+  .loader.leaving svg { opacity: 0; scale: .8; transition: opacity .25s, scale .35s; }
+}
+
+@keyframes piece-arrive {
+  from { transform: translate(calc(var(--d) * 46px), calc(var(--d) * -23.4px)); opacity: 0; }
+}
+@keyframes piece-lock {
+  0% { transform: none; }
+  30%, 40% { transform: translate(calc(var(--d) * 9px), calc(var(--d) * -4.6px)); }
+  80%, 100% { transform: none; }
+}
+/* The red screen draws in until it lies exactly on the red panel, then clears to show what is on it. */
+@keyframes loader-leave {
+  from { clip-path: inset(0 round 0); opacity: 1; }
+  60% { clip-path: inset(var(--gap) max(var(--gap), (100vw - 1440px) / 2 + var(--gap)) 0 round var(--r) var(--r) 0 0); opacity: 1; }
+  to { clip-path: inset(var(--gap) max(var(--gap), (100vw - 1440px) / 2 + var(--gap)) 0 round var(--r) var(--r) 0 0); opacity: 0; }
+}
+@keyframes loader-failsafe { to { visibility: hidden; } }

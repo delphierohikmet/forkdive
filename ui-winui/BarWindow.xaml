@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Window
+    x:Class="ForkdiveUI.BarWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:ForkdiveUI"
+    Title="Forkdive">
+    <Grid>
+    <SystemBackdropElement x:Name="Glass" CornerRadius="18" />
+    <Grid x:Name="Root" Background="{ThemeResource FdSurfaceTint}" CornerRadius="18">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+        <Grid.ContextFlyout>
+            <MenuFlyout>
+                <MenuFlyoutItem x:Name="MenuSettings" Text="Ayarlar…" Click="OnMenuSettings">
+                    <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE713;" /></MenuFlyoutItem.Icon>
+                </MenuFlyoutItem>
+                <MenuFlyoutItem Text="Yeni konuşma" Click="OnMenuClear">
+                    <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE710;" /></MenuFlyoutItem.Icon>
+                </MenuFlyoutItem>
+                <MenuFlyoutSeparator />
+                <MenuFlyoutItem Text="Forkdive'dan çık" Click="OnMenuQuit">
+                    <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE7E8;" /></MenuFlyoutItem.Icon>
+                </MenuFlyoutItem>
+            </MenuFlyout>
+        </Grid.ContextFlyout>
+
+        <!-- Hover wash over the whole bar. -->
+        <Border x:Name="HoverWash" Grid.ColumnSpan="3" Background="{ThemeResource FdHover}" Opacity="0" IsHitTestVisible="False">
+            <Border.OpacityTransition><ScalarTransition Duration="0:0:0.12" /></Border.OpacityTransition>
+        </Border>
+
+        <!-- Logo: also the drag handle. -->
+        <Grid x:Name="LogoHost" Grid.Column="0" Width="38" Background="Transparent"
+              PointerPressed="OnDragStart" PointerMoved="OnDragMove" PointerReleased="OnDragEnd"
+              ToolTipService.ToolTip="Sürükleyerek taşı">
+            <local:Mark x:Name="Logo" Width="24" Height="24" HorizontalAlignment="Center" VerticalAlignment="Center"
+                        RenderTransformOrigin="0.5,0.5">
+                <local:Mark.RenderTransform>
+                    <ScaleTransform x:Name="LogoScale" />
+                </local:Mark.RenderTransform>
+            </local:Mark>
+        </Grid>
+
+        <!-- Input field with its own hint layer, like a quiet command line. -->
+        <Grid Grid.Column="1" Margin="0,0,4,0">
+            <TextBox x:Name="Input" VerticalAlignment="Center" FontSize="13" MinHeight="0" Padding="2,6,2,6"
+                     TextWrapping="Wrap" AcceptsReturn="True" IsSpellCheckEnabled="False"
+                     Background="Transparent" BorderThickness="0" UseSystemFocusVisuals="False"
+                     SelectionHighlightColor="{ThemeResource FdSelection}"
+                     PlaceholderForeground="Transparent"
+                     PreviewKeyDown="OnInputKeyDown" TextChanged="OnInputChanged"
+                     AutomationProperties.Name="Forkdive'a yaz">
+                <TextBox.Resources>
+                    <SolidColorBrush x:Key="TextControlBackground" Color="Transparent" />
+                    <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="Transparent" />
+                    <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="Transparent" />
+                    <SolidColorBrush x:Key="TextControlBorderBrush" Color="Transparent" />
+                    <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="Transparent" />
+                    <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="Transparent" />
+                    <Thickness x:Key="TextControlBorderThemeThickness">0</Thickness>
+                    <Thickness x:Key="TextControlBorderThemeThicknessFocused">0</Thickness>
+                </TextBox.Resources>
+            </TextBox>
+            <TextBlock x:Name="Hint" VerticalAlignment="Center" Margin="4,0,0,1" FontSize="13" FontWeight="Medium"
+                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" MaxLines="1"
+                       TextTrimming="CharacterEllipsis" IsHitTestVisible="False" />
+            <StackPanel x:Name="StopHint" Orientation="Horizontal" Spacing="5" VerticalAlignment="Center"
+                        Margin="3,0,0,0" Visibility="Collapsed" IsHitTestVisible="False">
+                <Border CornerRadius="4" Background="{ThemeResource FdKeyCap}" Padding="4,0,4,1" VerticalAlignment="Center">
+                    <TextBlock x:Name="StopKey" Text="Esc" FontSize="10" FontWeight="SemiBold" Foreground="{ThemeResource FdKeyCapText}" />
+                </Border>
+                <TextBlock x:Name="StopHintText" Text="durdurmak için" FontSize="13" FontWeight="SemiBold"
+                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+            </StackPanel>
+        </Grid>
+
+        <!-- Toolbar: microphone (becomes a live waveform) and stop. -->
+        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" Margin="0,0,6,0" VerticalAlignment="Center">
+            <Button x:Name="Mic" Style="{StaticResource FdRoundButton}" Click="OnMic"
+                    AutomationProperties.Name="Sürekli dinle">
+                <ToolTipService.ToolTip><TextBlock x:Name="MicHelp" Text="Sürekli dinle" /></ToolTipService.ToolTip>
+                <Grid Width="16" Height="16">
+                    <FontIcon x:Name="MicGlyph" Glyph="&#xE720;" FontSize="14" />
+                    <StackPanel x:Name="Waveform" Orientation="Horizontal" Spacing="2.5" Visibility="Collapsed"
+                                HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <Border Width="1.5" Height="16" CornerRadius="0.75" Background="{ThemeResource TextFillColorPrimaryBrush}">
+                            <Border.RenderTransform><ScaleTransform x:Name="Bar0" CenterY="8" ScaleY="0.2" /></Border.RenderTransform>
+                        </Border>
+                        <Border Width="1.5" Height="16" CornerRadius="0.75" Background="{ThemeResource TextFillColorPrimaryBrush}">
+                            <Border.RenderTransform><ScaleTransform x:Name="Bar1" CenterY="8" ScaleY="0.2" /></Border.RenderTransform>
+                        </Border>
+                        <Border Width="1.5" Height="16" CornerRadius="0.75" Background="{ThemeResource TextFillColorPrimaryBrush}">
+                            <Border.RenderTransform><ScaleTransform x:Name="Bar2" CenterY="8" ScaleY="0.2" /></Border.RenderTransform>
+                        </Border>
+                        <Border Width="1.5" Height="16" CornerRadius="0.75" Background="{ThemeResource TextFillColorPrimaryBrush}">
+                            <Border.RenderTransform><ScaleTransform x:Name="Bar3" CenterY="8" ScaleY="0.2" /></Border.RenderTransform>
+                        </Border>
+                    </StackPanel>
+                </Grid>
+            </Button>
+            <Button x:Name="Stop" Style="{StaticResource FdStopButton}" Visibility="Collapsed" Click="OnStop"
+                    AutomationProperties.Name="Durdur" ToolTipService.ToolTip="Durdur · Esc" />
+        </StackPanel>
+
+        <!-- Send glow: a short light line along the bottom edge. -->
+        <Border x:Name="Glow" Grid.ColumnSpan="3" Width="120" Height="2" CornerRadius="1" Opacity="0"
+                VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,1" IsHitTestVisible="False">
+            <Border.Background>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                    <GradientStop Offset="0" Color="#00E0301E" />
+                    <GradientStop Offset="0.5" Color="#E0301E" />
+                    <GradientStop Offset="1" Color="#00E0301E" />
+                </LinearGradientBrush>
+            </Border.Background>
+            <Border.OpacityTransition><ScalarTransition Duration="0:0:0.16" /></Border.OpacityTransition>
+        </Border>
+    </Grid>
+    <!-- Edge: a hairline at rest, the accent colour while the field has the keyboard. -->
+    <Border CornerRadius="18" BorderThickness="1" BorderBrush="{ThemeResource FdEdge}" IsHitTestVisible="False" />
+    <Border x:Name="FocusRing" CornerRadius="18" BorderThickness="1.5" BorderBrush="{ThemeResource FdFocus}"
+            Opacity="0" IsHitTestVisible="False">
+        <Border.OpacityTransition><ScalarTransition Duration="0:0:0.15" /></Border.OpacityTransition>
+    </Border>
+    </Grid>
+</Window>

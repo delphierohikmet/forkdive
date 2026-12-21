@@ -1,0 +1,128 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ResourceDictionary
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Default">
+            <SolidColorBrush x:Key="FdMark" Color="#E0301E" />
+            <SolidColorBrush x:Key="FdEdge" Color="#2EFFFFFF" />
+            <SolidColorBrush x:Key="FdFocus" Color="#A0D9E2E6" />
+            <SolidColorBrush x:Key="FdSurfaceTint" Color="#800E1B2C" />
+            <SolidColorBrush x:Key="FdHover" Color="#08FFFFFF" />
+            <SolidColorBrush x:Key="FdCaret" Color="#D9E2E6" />
+            <SolidColorBrush x:Key="FdSelection" Color="#0B4A5C" />
+            <SolidColorBrush x:Key="FdStopFill" Color="#F4F7F8" />
+            <SolidColorBrush x:Key="FdStopFillHover" Color="#D9E2E6" />
+            <SolidColorBrush x:Key="FdStopGlyph" Color="#0E1B2C" />
+            <SolidColorBrush x:Key="FdKeyCap" Color="#D9E2E6" />
+            <SolidColorBrush x:Key="FdKeyCapText" Color="#0E1B2C" />
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Light">
+            <SolidColorBrush x:Key="FdMark" Color="#E0301E" />
+            <SolidColorBrush x:Key="FdEdge" Color="#26000000" />
+            <SolidColorBrush x:Key="FdFocus" Color="#B00B4A5C" />
+            <SolidColorBrush x:Key="FdSurfaceTint" Color="#B8F4F7F8" />
+            <SolidColorBrush x:Key="FdHover" Color="#08000000" />
+            <SolidColorBrush x:Key="FdCaret" Color="#0B4A5C" />
+            <SolidColorBrush x:Key="FdSelection" Color="#0B4A5C" />
+            <SolidColorBrush x:Key="FdStopFill" Color="#0E1B2C" />
+            <SolidColorBrush x:Key="FdStopFillHover" Color="#0B4A5C" />
+            <SolidColorBrush x:Key="FdStopGlyph" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="FdKeyCap" Color="#D9E2E6" />
+            <SolidColorBrush x:Key="FdKeyCapText" Color="#0E1B2C" />
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="HighContrast">
+            <SolidColorBrush x:Key="FdMark" Color="{ThemeResource SystemColorWindowTextColor}" />
+            <SolidColorBrush x:Key="FdEdge" Color="{ThemeResource SystemColorWindowTextColor}" />
+            <SolidColorBrush x:Key="FdFocus" Color="{ThemeResource SystemColorHighlightColor}" />
+            <SolidColorBrush x:Key="FdSurfaceTint" Color="{ThemeResource SystemColorWindowColor}" />
+            <SolidColorBrush x:Key="FdHover" Color="Transparent" />
+            <SolidColorBrush x:Key="FdCaret" Color="{ThemeResource SystemColorWindowTextColor}" />
+            <SolidColorBrush x:Key="FdSelection" Color="{ThemeResource SystemColorHighlightColor}" />
+            <SolidColorBrush x:Key="FdStopFill" Color="{ThemeResource SystemColorWindowTextColor}" />
+            <SolidColorBrush x:Key="FdStopFillHover" Color="{ThemeResource SystemColorWindowTextColor}" />
+            <SolidColorBrush x:Key="FdStopGlyph" Color="{ThemeResource SystemColorWindowColor}" />
+            <SolidColorBrush x:Key="FdKeyCap" Color="{ThemeResource SystemColorWindowTextColor}" />
+            <SolidColorBrush x:Key="FdKeyCapText" Color="{ThemeResource SystemColorWindowColor}" />
+        </ResourceDictionary>
+    </ResourceDictionary.ThemeDictionaries>
+
+    <!-- Round icon button with no chrome: hover lightens, press deepens. -->
+    <Style x:Key="FdRoundButton" TargetType="Button">
+        <Setter Property="Width" Value="24" />
+        <Setter Property="Height" Value="24" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="MinWidth" Value="0" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="CornerRadius" Value="12" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="AllowFocusOnInteraction" Value="False" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid x:Name="Root" Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}">
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal" />
+                                <VisualState x:Name="PointerOver">
+                                    <VisualState.Setters>
+                                        <Setter Target="Root.Background" Value="{ThemeResource SubtleFillColorSecondaryBrush}" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Pressed">
+                                    <VisualState.Setters>
+                                        <Setter Target="Root.Background" Value="{ThemeResource SubtleFillColorTertiaryBrush}" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Disabled">
+                                    <VisualState.Setters>
+                                        <Setter Target="Root.Opacity" Value="0.4" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
+                                          Foreground="{TemplateBinding Foreground}" Content="{TemplateBinding Content}" />
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Stop button: solid disc with a small rounded square. -->
+    <Style x:Key="FdStopButton" TargetType="Button">
+        <Setter Property="Width" Value="24" />
+        <Setter Property="Height" Value="24" />
+        <Setter Property="MinWidth" Value="0" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="AllowFocusOnInteraction" Value="False" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid Background="Transparent">
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal" />
+                                <VisualState x:Name="PointerOver">
+                                    <VisualState.Setters>
+                                        <Setter Target="Disc.Fill" Value="{ThemeResource FdStopFillHover}" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Pressed">
+                                    <VisualState.Setters>
+                                        <Setter Target="Disc.Fill" Value="{ThemeResource FdStopFillHover}" />
+                                        <Setter Target="Disc.Opacity" Value="0.85" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                        <Ellipse x:Name="Disc" Fill="{ThemeResource FdStopFill}" />
+                        <Border Width="9" Height="9" CornerRadius="2" Background="{ThemeResource FdStopGlyph}" />
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+</ResourceDictionary>
