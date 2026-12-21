@@ -7,7 +7,7 @@ from pathlib import Path
 from unittest import mock
 
 os.environ["APPDATA"] = tempfile.mkdtemp()
-os.environ["XDG_CONFIG_HOME"] = os.environ["XDG_DATA_HOME"] = os.environ["APPDATA"]
+os.environ["XDG_CONFIG_HOME"] = os.environ["XDG_DATA_HOME"] = os.environ["HOME"] = os.environ["APPDATA"]
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "desktop"))
 import eyes, hands, memory, userdata
 
@@ -30,7 +30,7 @@ class EngineTest(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         self.out, self.did = [], []
         memory.FILE.unlink(missing_ok=True)
-        self.saved = {n: getattr(hands, n) for n in ("grab", "thumb", "displays", "cursor", "front", "windows", "Watcher", "release_all")}
+        self.saved = {n: getattr(hands, n) for n in ("grab", "thumb", "displays", "cursor", "front", "windows", "Watcher", "release_all", "permissions")}
         self.emit, self.perform, self.settle = eyes.emit, eyes.perform, eyes.settle
         test = self
         class Watcher:
@@ -46,6 +46,7 @@ class EngineTest(unittest.IsolatedAsyncioTestCase):
         hands.cursor = lambda: (10, 10)
         hands.front = lambda: None
         hands.windows = lambda: []
+        hands.permissions = lambda: []
         hands.release_all = lambda: test.did.append("release")
         eyes.emit = lambda k, t="": test.out.append((k, t))
         def perform(verb, arg, shot):
@@ -202,6 +203,7 @@ class ParseTest(unittest.TestCase):
         with self.assertRaises(ValueError): hands.vks("ctrl+olmaz")
 
 
+@unittest.skipUnless(sys.platform == "win32", "Windows ham girdisi")
 class WatcherTest(unittest.TestCase):
     """Ham girdi kayıtlarını doğrudan besler."""
     def setUp(self):
@@ -231,6 +233,7 @@ class WatcherTest(unittest.TestCase):
         hands.is_own = lambda h: True; self.key(0x41, 1); self.assertEqual(self.seen, [])
 
 
+@unittest.skipUnless(sys.platform == "win32", "eski ad yalnızca Windows'ta kullanıldı")
 class UserDataTest(unittest.TestCase):
     """Eski adla tutulan ayarlar ve geçmiş yeni klasöre geçer. Her süreç kendi geçici APPDATA'sını görür."""
     def setUp(self):
