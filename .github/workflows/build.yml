@@ -107,18 +107,51 @@ jobs:
     permissions: { contents: write, pull-requests: write, issues: write }
     steps:
       - uses: googleapis/release-please-action@v5
-        id: release
+        id: next
         with: { config-file: .github/release-please.json, manifest-file: .github/release-please-manifest.json }
+      # The very first version does not wait for a click. Every later one does.
+      - name: Merge the first release pull request
+        id: first
+        if: steps.next.outputs.release_created != 'true'
+        env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
+        run: |
+          [ -z "$(gh release list --json tagName --jq '.[].tagName')" ] || exit 0
+          n=$(gh pr list --label "autorelease: pending" --json number --jq '.[0].number // empty')
+          [ -n "$n" ] || exit 0
+          for i in 1 2 3 4 5 6; do sleep 10; gh pr merge "$n" --squash && echo merged=true >> "$GITHUB_OUTPUT" && exit 0; done
+          exit 1
+      - uses: googleapis/release-please-action@v5
+        id: now
+        if: steps.first.outputs.merged == 'true'
+        with: { config-file: .github/release-please.json, manifest-file: .github/release-please-manifest.json }
+      - run: echo "TAG=${{ steps.next.outputs.tag_name || steps.now.outputs.tag_name }}" >> "$GITHUB_ENV"
       - uses: actions/checkout@v7
-        if: steps.release.outputs.release_created == 'true'
+        if: env.TAG
       - uses: actions/download-artifact@v8
-        if: steps.release.outputs.release_created == 'true'
+        if: env.TAG
         with: { path: files, pattern: installer-*, merge-multiple: true }
       - name: Add the installers and how to install them
-        if: steps.release.outputs.release_created == 'true'
-        env: { GH_TOKEN: "${{ github.token }}", TAG: "${{ steps.release.outputs.tag_name }}" }
+        if: env.TAG
+        env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           (cd files && sha256sum Forkdive-* > SHA256SUMS)
           gh release upload "$TAG" files/* --clobber
           { gh release view "$TAG" --json body --jq .body; cat packaging/notes.md; } > notes
           gh release edit "$TAG" --notes-file notes
+  # The website. The server fetches the "site" branch every few minutes. Waits for the first release, because the page links to its files.
+  site:
+    if: github.event_name == 'push'
+    needs: release
+    runs-on: ubuntu-24.04
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build the site and put it on its branch
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh release view --json tagName >/dev/null 2>&1 || { echo "no release yet"; exit 0; }
+          node build.cjs
+          cd dist
+          git init -q -b site; git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Site from ${GITHUB_SHA::7}"
+          git push -qf "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY" site
