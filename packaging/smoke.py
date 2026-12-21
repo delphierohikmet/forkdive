@@ -14,7 +14,8 @@ data = tempfile.mkdtemp()
 os.environ.update(APPDATA=data, LOCALAPPDATA=data, XDG_CONFIG_HOME=data, XDG_DATA_HOME=data, HOME=data, FORKDIVE_PIPE=f"smoke{os.getpid()}")
 if not WIN: os.environ["QT_QPA_PLATFORM"] = "offscreen"
 
-print(subprocess.run([ENGINE, "--check"], capture_output=True, text=True, encoding="utf8", check=True, timeout=120).stdout)
+r = subprocess.run([ENGINE, "--check"], capture_output=True, text=True, encoding="utf8", timeout=120)
+print(r.stdout, r.stderr[-3000:], flush=True); assert r.returncode == 0, r.returncode
 
 speech = next(p for p in APP.rglob("forkdive-speech*") if p.is_file() and p.suffix in ("", ".exe"))
 model = Path(data) / "tiny.bin"

@@ -297,10 +297,7 @@ def check():
     if sys.platform != "win32":
         import qtui                                      # noqa: F401
     if sys.platform.startswith("linux"):                 # Wayland screen capture
-        import gi
-        gi.require_version("Gst", "1.0"); gi.require_version("GstApp", "1.0")
-        from gi.repository import Gst, GstApp            # noqa: F401
-        Gst.init(None)
+        Gst = runtime.gstreamer()
         lost = [n for n in ("pipewiresrc", "videoconvert", "appsink") if not Gst.ElementFactory.find(n)]
         if lost: print("GStreamer elements missing:", *lost); return 1
     return 0

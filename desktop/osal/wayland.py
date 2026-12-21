@@ -143,11 +143,8 @@ class Stream:
             raise
 
     def open(self, node):
-        import gi
-        gi.require_version("Gst", "1.0")
-        gi.require_version("GstApp", "1.0")
-        from gi.repository import Gst, GstApp
-        Gst.init(None)
+        import runtime
+        Gst = runtime.gstreamer()
         self.gst = Gst
         self.pipe = Gst.parse_launch(
             f"pipewiresrc fd={self.fd} path={int(node)} do-timestamp=true ! "

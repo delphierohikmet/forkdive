@@ -68,7 +68,7 @@ jobs:
       - name: Interface tests
         if: ${{ !cancelled() && matrix.name == 'windows' }}
         run: dotnet test ui-winui/Tests/Protocol.Tests.csproj --nologo
-      - uses: actions/cache@v6
+      - uses: actions/cache/restore@v6
         id: cache
         if: ${{ !cancelled() }}
         with: { path: packaging/build/speech, key: "speech-${{ matrix.os }}-${{ hashFiles('desktop/speech.cpp', 'desktop/CMakeLists.txt', 'packaging/build.py') }}" }
@@ -76,6 +76,9 @@ jobs:
         id: speech
         if: ${{ !cancelled() && steps.cache.outputs.cache-hit != 'true' }}
         run: python packaging/build.py speech
+      - uses: actions/cache/save@v6                       # also when a later step fails
+        if: ${{ !cancelled() && steps.speech.outcome == 'success' }}
+        with: { path: packaging/build/speech, key: "speech-${{ matrix.os }}-${{ hashFiles('desktop/speech.cpp', 'desktop/CMakeLists.txt', 'packaging/build.py') }}" }
       - name: App
         id: app
         if: ${{ !cancelled() && steps.speech.outcome != 'failure' }}
