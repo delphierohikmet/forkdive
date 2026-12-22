@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="es" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Forkdive: habla con tu PC, él hace los clics</title>
+<meta name="description" content="Forkdive es un agente de voz gratuito para Windows, macOS y Linux. Mantén pulsada una tecla, di lo que quieres y abre aplicaciones, escribe y hace clic por ti.">
+<link rel="canonical" href="https://forkdive.zers.dev/es/">
+<link rel="alternate" hreflang="en" href="https://forkdive.zers.dev/">
+<link rel="alternate" hreflang="tr" href="https://forkdive.zers.dev/tr/">
+<link rel="alternate" hreflang="es" href="https://forkdive.zers.dev/es/">
+<link rel="alternate" hreflang="pt-BR" href="https://forkdive.zers.dev/pt/">
+<link rel="alternate" hreflang="fr" href="https://forkdive.zers.dev/fr/">
+<link rel="alternate" hreflang="de" href="https://forkdive.zers.dev/de/">
+<link rel="alternate" hreflang="ru" href="https://forkdive.zers.dev/ru/">
+<link rel="alternate" hreflang="ar" href="https://forkdive.zers.dev/ar/">
+<link rel="alternate" hreflang="hi" href="https://forkdive.zers.dev/hi/">
+<link rel="alternate" hreflang="zh-Hans" href="https://forkdive.zers.dev/zh/">
+<link rel="alternate" hreflang="ja" href="https://forkdive.zers.dev/ja/">
+<link rel="alternate" hreflang="ko" href="https://forkdive.zers.dev/ko/">
+<link rel="alternate" hreflang="x-default" href="https://forkdive.zers.dev/">
+<meta property="og:title" content="Forkdive">
+<meta property="og:description" content="Habla con tu PC. Hace los clics por ti.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://forkdive.zers.dev/es/">
+<meta property="og:image" content="https://forkdive.zers.dev/img/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#F4F7F8">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="preload" href="/fonts/funnel-display.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/funnel-sans.woff2" as="font" type="font/woff2" crossorigin>
+<script>
+(function (r) {
+  // First visit to the English page: go to the visitor's own language. A choice in the menu wins from then on.
+  try {
+    var own = (navigator.language || '').slice(0, 2)
+    if (location.pathname === '/' && !localStorage.getItem('lang') && own !== 'en' && ["en","tr","es","pt","fr","de","ru","ar","hi","zh","ja","ko"].indexOf(own) > 0)
+      return location.replace('/' + own + '/' + location.hash)
+  } catch (e) {}
+  r.classList.add('js')
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) r.dataset.ready = ''
+})(document.documentElement)
+</script>
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/loader.css">
+<script src="/loader.js" defer></script>
+<script src="/main.js" defer></script>
+</head>
+<body>
+<div class="loader" id="loader" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="currentColor" aria-hidden="true" focusable="false">
+  <path class="p" style="--i:0" d="M28.76 52.00 29.51 54.60 30.40 57.46 31.09 59.49 32.00 62.00 33.14 58.82 34.27 55.33 35.35 51.58 36.18 48.22Z"/>
+  <path class="p" style="--i:1" d="M26.52 41.14 26.89 43.53 27.34 46.00 28.15 49.61 36.81 45.20 37.25 42.70 37.49 41.03 37.70 39.36 37.93 36.81 38.00 36.47 38.19 35.98 38.47 35.55 38.71 35.29 39.77 34.39Z"/>
+  <path class="p" style="--i:2" d="M20.12 30.49 22.48 32.82 24.03 34.21 25.29 35.29 25.53 35.55 25.72 35.83 25.88 36.14 26.04 36.64 26.23 38.59 45.43 28.81 46.25 27.88 47.82 25.97 49.35 23.94 50.85 21.79 52.29 19.50 53.66 17.08 54.94 14.53 56.14 11.85 56.69 10.46 57.23 8.99 34.27 20.69 33.82 21.70 33.02 23.74 32.31 25.89 32.00 27.00 31.35 24.80 30.55 22.59 18.50 28.73Z"/>
+  <path class="p" style="--i:3" d="M13.89 22.88 15.41 24.97 16.89 26.85 29.58 20.38 28.81 18.84 28.31 17.94 27.24 16.21 26.67 15.39 25.48 13.82 24.19 12.33 11.35 18.87 12.43 20.66Z"/>
+  <path class="p" style="--i:4" d="M7.86 11.85 9.06 14.53 10.18 16.77 22.40 10.54 21.50 9.75 20.78 9.16 20.05 8.60 18.54 7.56 16.98 6.62 16.18 6.19 14.55 5.41 12.88 4.74 12.03 4.44 10.31 3.92 9.44 3.70 7.68 3.34 6.79 3.20 5.00 3.00 5.39 4.56 5.82 6.08 6.29 7.57 6.78 9.03Z"/>
+  <path class="p" style="--i:5" d="M58.10 3.09 56.32 3.34 54.56 3.70 52.82 4.17 51.12 4.74 49.45 5.41 47.82 6.19 46.24 7.08 45.46 7.56 43.95 8.60 42.50 9.75 41.11 11.00 40.43 11.67 39.14 13.08 38.52 13.82 37.33 15.39 36.27 16.98 58.27 5.77 59.00 3.00Z"/>
+</svg></div>
+<a class="skip" href="#main">Ir al contenido</a>
+
+<div class="hero panel">
+  <header class="top">
+    <a class="brand" href="https://forkdive.zers.dev/es/"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="currentColor" aria-hidden="true" focusable="false">
+  <path class="p" style="--i:0" d="M28.76 52.00 29.51 54.60 30.40 57.46 31.09 59.49 32.00 62.00 33.14 58.82 34.27 55.33 35.35 51.58 36.18 48.22Z"/>
+  <path class="p" style="--i:1" d="M26.52 41.14 26.89 43.53 27.34 46.00 28.15 49.61 36.81 45.20 37.25 42.70 37.49 41.03 37.70 39.36 37.93 36.81 38.00 36.47 38.19 35.98 38.47 35.55 38.71 35.29 39.77 34.39Z"/>
+  <path class="p" style="--i:2" d="M20.12 30.49 22.48 32.82 24.03 34.21 25.29 35.29 25.53 35.55 25.72 35.83 25.88 36.14 26.04 36.64 26.23 38.59 45.43 28.81 46.25 27.88 47.82 25.97 49.35 23.94 50.85 21.79 52.29 19.50 53.66 17.08 54.94 14.53 56.14 11.85 56.69 10.46 57.23 8.99 34.27 20.69 33.82 21.70 33.02 23.74 32.31 25.89 32.00 27.00 31.35 24.80 30.55 22.59 18.50 28.73Z"/>
+  <path class="p" style="--i:3" d="M13.89 22.88 15.41 24.97 16.89 26.85 29.58 20.38 28.81 18.84 28.31 17.94 27.24 16.21 26.67 15.39 25.48 13.82 24.19 12.33 11.35 18.87 12.43 20.66Z"/>
+  <path class="p" style="--i:4" d="M7.86 11.85 9.06 14.53 10.18 16.77 22.40 10.54 21.50 9.75 20.78 9.16 20.05 8.60 18.54 7.56 16.98 6.62 16.18 6.19 14.55 5.41 12.88 4.74 12.03 4.44 10.31 3.92 9.44 3.70 7.68 3.34 6.79 3.20 5.00 3.00 5.39 4.56 5.82 6.08 6.29 7.57 6.78 9.03Z"/>
+  <path class="p" style="--i:5" d="M58.10 3.09 56.32 3.34 54.56 3.70 52.82 4.17 51.12 4.74 49.45 5.41 47.82 6.19 46.24 7.08 45.46 7.56 43.95 8.60 42.50 9.75 41.11 11.00 40.43 11.67 39.14 13.08 38.52 13.82 37.33 15.39 36.27 16.98 58.27 5.77 59.00 3.00Z"/>
+</svg>Forkdive</a>
+    <nav aria-label="Main">
+      <a href="#how">Cómo funciona</a>
+      <a href="#privacy">Privacidad</a>
+      <a href="#faq">Preguntas</a>
+      <a href="https://github.com/delphierohikmet/forkdive">GitHub</a>
+    </nav>
+    <details class="lang" id="lang">
+      <summary><span class="hidden">Idioma: </span>Español</summary>
+      <ul><li><a href="/" lang="en" data-lang="en">English</a></li><li><a href="/tr/" lang="tr" data-lang="tr">Türkçe</a></li><li><a href="/es/" lang="es" data-lang="es" aria-current="page">Español</a></li><li><a href="/pt/" lang="pt-BR" data-lang="pt">Português</a></li><li><a href="/fr/" lang="fr" data-lang="fr">Français</a></li><li><a href="/de/" lang="de" data-lang="de">Deutsch</a></li><li><a href="/ru/" lang="ru" data-lang="ru">Русский</a></li><li><a href="/ar/" lang="ar" data-lang="ar">العربية</a></li><li><a href="/hi/" lang="hi" data-lang="hi">हिन्दी</a></li><li><a href="/zh/" lang="zh-Hans" data-lang="zh">简体中文</a></li><li><a href="/ja/" lang="ja" data-lang="ja">日本語</a></li><li><a href="/ko/" lang="ko" data-lang="ko">한국어</a></li></ul>
+    </details>
+  </header>
+  <h1>Habla con tu PC. <br>Hace los clics por ti.</h1>
+  <div class="pitch">
+    <p>Forkdive es un agente de voz gratuito para Windows, macOS y Linux. Mantén pulsada una tecla, di lo que quieres y abre aplicaciones, escribe y hace clic por ti.</p>
+    <div>
+      <a class="button" href="#download">Descargar</a>
+      <p class="when">Versión 1.0 para Windows, macOS y Linux.<br>Por ahora entiende el turco hablado.</p>
+    </div>
+  </div>
+  <picture class="water">
+    <source type="image/webp" srcset="/img/pointer-900.webp 900w, /img/pointer-1400.webp 1400w, /img/pointer-2000.webp 2000w" sizes="(max-width: 700px) 240vw, (max-width: 1430px) 100vw, 1400px">
+    <img src="/img/pointer.jpg" width="2000" height="1000" fetchpriority="high" alt="Un puntero blanco de ratón se hunde en agua turquesa profunda, dejando burbujas">
+  </picture>
+</div>
+
+<main id="main">
+
+<section class="how" id="how">
+  <h2>Qué pasa cuando dices “Abre Paint”</h2>
+  <ol>
+    <li><h3>Mantienes una tecla y hablas.</h3><p>Es F8, hasta que la cambies por otra tecla o por un botón lateral del ratón. Suéltala cuando termines.</p></li>
+    <li><h3>Tu PC lo convierte en texto.</h3><p>Whisper convierte tu voz en texto en tu propio equipo. La grabación nunca se sube.</p></li>
+    <li><h3>El modelo ve lo que ves.</h3><p>Recibe tu frase, una captura de pantalla y los nombres de tus ventanas abiertas y de tus pestañas del navegador.</p></li>
+    <li><h3>Paint se abre mientras el modelo sigue escribiendo.</h3><p>Cada instrucción se ejecuta en cuanto termina su línea, y luego Forkdive vuelve a mirar la pantalla. En nuestra prueba, Paint estaba abierto 0,58 segundos después de la instrucción.</p></li>
+  </ol>
+</section>
+
+<section class="plan panel">
+  <h2>Funciona con el plan de ChatGPT o Claude que ya pagas.</h2>
+  <div>
+    <p>Forkdive funciona a través de Codex CLI para ChatGPT y de Claude Code para Claude. Elige uno en Configuración, o deja que cambie a Claude cuando se agote tu límite de ChatGPT.</p>
+    <p>No hay ninguna clave de API que pegar ni cuenta de Forkdive que crear. Forkdive es gratis, y los límites de tu plan siguen aplicándose.</p>
+  </div>
+</section>
+
+<section class="privacy panel" id="privacy">
+  <h2>Necesita ver tu pantalla. Así se reparte cada dato.</h2>
+  <div class="sides">
+    <div>
+      <h3>Se queda en tu PC</h3>
+      <ul>
+        <li>La grabación de tu voz</li>
+        <li>Tu configuración</li>
+        <li>Tu inicio de sesión, que pertenece a Codex o a Claude Code</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Va a OpenAI o Anthropic</h3>
+      <ul>
+        <li>Tu petición, en forma de texto</li>
+        <li>Capturas de toda tu pantalla mientras una petición está en marcha</li>
+        <li>Los nombres de tus ventanas y pestañas abiertas</li>
+      </ul>
+    </div>
+  </div>
+  <p class="warn">Forkdive le indica al modelo que no gaste dinero, no borre datos, no envíe mensajes a nadie ni cambie la configuración de la cuenta. Es una instrucción, no un candado, así que vigílalo mientras trabaja.</p>
+</section>
+
+<section class="faq" id="faq">
+  <h2>Preguntas</h2>
+  <div>
+    <details><summary>¿Qué idiomas entiende?</summary><p>Hoy entiende el turco hablado, y el inglés está en camino. Por ahora, también responde en turco.</p></details>
+    <details><summary>¿Funciona en macOS o Linux?</summary><p>Sí. Necesitas un Mac con chip de Apple y macOS 14, o un Linux de 64 bits al menos tan reciente como Ubuntu 24.04.</p></details>
+    <details><summary>¿De verdad es gratis?</summary><p>Sí. Forkdive no cuesta nada. Necesita un plan de ChatGPT o Claude, y se aplican los límites de ese plan.</p></details>
+    <details><summary>¿Cómo lo detengo?</summary><p>Pulsa Parar en la barra, pulsa Esc dos veces o simplemente dale una nueva petición.</p></details>
+    <details><summary>¿Tomará el control de mi ratón?</summary><p>Mientras una petición está en marcha, usa tu puntero y tu teclado reales. Si mueves el ratón tú, espera a que termines.</p></details>
+    <details><summary>¿Puedo elegir el modelo?</summary><p>Sí. En Configuración puedes elegir ChatGPT o Claude, y luego el modelo.</p></details>
+    <details><summary>¿Por qué me avisa el ordenador?</summary><p>Los instaladores aún no están firmados. En Windows, elige Más información y luego Ejecutar de todas formas. En un Mac, abre Privacidad y seguridad en Ajustes del Sistema y elige Abrir igualmente.</p></details>
+  </div>
+</section>
+</main>
+
+<footer class="end panel" id="download">
+  <div class="big" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="currentColor" aria-hidden="true" focusable="false">
+  <path class="p" style="--i:0" d="M28.76 52.00 29.51 54.60 30.40 57.46 31.09 59.49 32.00 62.00 33.14 58.82 34.27 55.33 35.35 51.58 36.18 48.22Z"/>
+  <path class="p" style="--i:1" d="M26.52 41.14 26.89 43.53 27.34 46.00 28.15 49.61 36.81 45.20 37.25 42.70 37.49 41.03 37.70 39.36 37.93 36.81 38.00 36.47 38.19 35.98 38.47 35.55 38.71 35.29 39.77 34.39Z"/>
+  <path class="p" style="--i:2" d="M20.12 30.49 22.48 32.82 24.03 34.21 25.29 35.29 25.53 35.55 25.72 35.83 25.88 36.14 26.04 36.64 26.23 38.59 45.43 28.81 46.25 27.88 47.82 25.97 49.35 23.94 50.85 21.79 52.29 19.50 53.66 17.08 54.94 14.53 56.14 11.85 56.69 10.46 57.23 8.99 34.27 20.69 33.82 21.70 33.02 23.74 32.31 25.89 32.00 27.00 31.35 24.80 30.55 22.59 18.50 28.73Z"/>
+  <path class="p" style="--i:3" d="M13.89 22.88 15.41 24.97 16.89 26.85 29.58 20.38 28.81 18.84 28.31 17.94 27.24 16.21 26.67 15.39 25.48 13.82 24.19 12.33 11.35 18.87 12.43 20.66Z"/>
+  <path class="p" style="--i:4" d="M7.86 11.85 9.06 14.53 10.18 16.77 22.40 10.54 21.50 9.75 20.78 9.16 20.05 8.60 18.54 7.56 16.98 6.62 16.18 6.19 14.55 5.41 12.88 4.74 12.03 4.44 10.31 3.92 9.44 3.70 7.68 3.34 6.79 3.20 5.00 3.00 5.39 4.56 5.82 6.08 6.29 7.57 6.78 9.03Z"/>
+  <path class="p" style="--i:5" d="M58.10 3.09 56.32 3.34 54.56 3.70 52.82 4.17 51.12 4.74 49.45 5.41 47.82 6.19 46.24 7.08 45.46 7.56 43.95 8.60 42.50 9.75 41.11 11.00 40.43 11.67 39.14 13.08 38.52 13.82 37.33 15.39 36.27 16.98 58.27 5.77 59.00 3.00Z"/>
+</svg></div>
+  <div class="end-text">
+    <h2>Descarga Forkdive 1.0</h2>
+    <p>Necesitas un micrófono, un plan de ChatGPT o Claude, y Codex CLI o Claude Code con la sesión iniciada en tu ordenador.</p>
+    <ul class="files">
+      <li><a class="button" href="https://github.com/delphierohikmet/forkdive/releases/latest/download/Forkdive-windows-x64.exe">Windows</a><small>10, 11 · x64</small></li>
+      <li><a class="button" href="https://github.com/delphierohikmet/forkdive/releases/latest/download/Forkdive-macos-arm64.dmg">macOS</a><small>14+ · Apple silicon</small></li>
+      <li><a class="button" href="https://github.com/delphierohikmet/forkdive/releases/latest/download/Forkdive-linux-x86_64.deb">Ubuntu, Debian</a><small>.deb · x64</small></li>
+      <li><a class="button" href="https://github.com/delphierohikmet/forkdive/releases/latest/download/Forkdive-linux-x86_64.AppImage">Linux</a><small>AppImage · x64</small></li>
+    </ul>
+  </div>
+  <p class="small">Basado en Freefall, con licencia MIT. No está afiliado a OpenAI, Anthropic ni Microsoft. Hecho por <a href="https://zers.dev">zers</a>.</p>
+</footer>
+</body>
+</html>
