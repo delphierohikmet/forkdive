@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.1.0](https://github.com/delphierohikmet/forkdive/compare/v1.0.0...v1.1.0) (2026-12-22)
+
+
+### New
+
+* carry long jobs through crashes, lost connections and a locked screen ([895cc80](https://github.com/delphierohikmet/forkdive/commit/895cc8054d19ae6957e3a0a847f0510289c42bd5))
+* interface in English and Turkish, chosen in Settings ([895cc80](https://github.com/delphierohikmet/forkdive/commit/895cc8054d19ae6957e3a0a847f0510289c42bd5))
+
 ## 1.0.0 (2026-12-21)
 
 
