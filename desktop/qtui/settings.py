@@ -18,6 +18,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from i18n import t
+
 from . import platform, theme
 from .mark import MarkWidget
 from .protocol import BrainOption, ChoiceOption, SettingsState, cmd_setting, cmd_simple
@@ -97,8 +99,9 @@ class SettingsWindow(QWidget):
         self._state: SettingsState | None = None
         self._palette = theme.current_palette()
         self._brain_buttons: list[tuple[str, QRadioButton]] = []
+        self._texts: list[tuple[Callable[[str], None], str]] = []
 
-        self.setWindowTitle("Forkdive Ayarları")
+        self._text(self.setWindowTitle, "settings.window")
         self.setWindowIcon(platform.load_mark_icon())
         self.resize(460, 640)
         self._center_on_screen()
@@ -111,7 +114,8 @@ class SettingsWindow(QWidget):
         header = QHBoxLayout()
         header.setSpacing(10)
         self.mark = MarkWidget(26, self._palette.mark, self)
-        title = QLabel("Ayarlar", self)
+        title = QLabel(self)
+        self._text(title.setText, "settings.title")
         title.setFont(platform.system_font(pixel_size=20, weight=QFont.DemiBold))
         header.addWidget(self.mark)
         header.addWidget(title, 0, Qt.AlignVCenter)
@@ -127,7 +131,8 @@ class SettingsWindow(QWidget):
         body_layout.setContentsMargins(0, 0, 12, 0)
         body_layout.setSpacing(18)
 
-        self.scanning_label = QLabel("CLI'lar aranıyor…", body)
+        self.scanning_label = QLabel(body)
+        self._text(self.scanning_label.setText, "settings.scanning")
         self.scanning_label.setProperty("role", "secondary")
         body_layout.addWidget(self.scanning_label)
 
@@ -137,17 +142,32 @@ class SettingsWindow(QWidget):
         self.error_label.setVisible(False)
         body_layout.addWidget(self.error_label)
 
+        # Language section
+        self.language_section = QWidget(body)
+        language_l = QVBoxLayout(self.language_section)
+        language_l.setContentsMargins(0, 0, 0, 0)
+        language_l.setSpacing(6)
+        language_title = QLabel(self.language_section)
+        self._text(language_title.setText, "settings.language")
+        language_title.setFont(platform.system_font(pixel_size=14, weight=QFont.DemiBold))
+        self.languages = QComboBox(self.language_section)
+        self.languages.setMinimumWidth(280)
+        self.languages.currentIndexChanged.connect(self._on_language_changed)
+        language_l.addWidget(language_title)
+        language_l.addWidget(self.languages, 0, Qt.AlignLeft)
+        self.language_section.setVisible(False)
+        body_layout.addWidget(self.language_section)
+
         # Brain section
         self.brain_section = QWidget(body)
         brain_l = QVBoxLayout(self.brain_section)
         brain_l.setContentsMargins(0, 0, 0, 0)
         brain_l.setSpacing(6)
-        brain_title = QLabel("Beyin", self.brain_section)
+        brain_title = QLabel(self.brain_section)
+        self._text(brain_title.setText, "settings.brain")
         brain_title.setFont(platform.system_font(pixel_size=14, weight=QFont.DemiBold))
-        brain_desc = QLabel(
-            "Forkdive senin bilgisayarındaki CLI'ı ve kendi aboneliğini kullanır; anahtar saklamaz.",
-            self.brain_section,
-        )
+        brain_desc = QLabel(self.brain_section)
+        self._text(brain_desc.setText, "settings.brain_help")
         brain_desc.setWordWrap(True)
         brain_desc.setProperty("role", "secondary")
         brain_desc.setFont(platform.system_font(pixel_size=12))
@@ -168,7 +188,8 @@ class SettingsWindow(QWidget):
         codex_l = QVBoxLayout(self.codex_section)
         codex_l.setContentsMargins(0, 0, 0, 0)
         codex_l.setSpacing(6)
-        codex_title = QLabel("ChatGPT modeli", self.codex_section)
+        codex_title = QLabel(self.codex_section)
+        self._text(codex_title.setText, "settings.codex_model")
         codex_title.setFont(platform.system_font(pixel_size=14, weight=QFont.DemiBold))
         self.codex_models = QComboBox(self.codex_section)
         self.codex_models.setMinimumWidth(280)
@@ -183,7 +204,8 @@ class SettingsWindow(QWidget):
         claude_l = QVBoxLayout(self.claude_section)
         claude_l.setContentsMargins(0, 0, 0, 0)
         claude_l.setSpacing(6)
-        claude_title = QLabel("Claude modeli", self.claude_section)
+        claude_title = QLabel(self.claude_section)
+        self._text(claude_title.setText, "settings.claude_model")
         claude_title.setFont(platform.system_font(pixel_size=14, weight=QFont.DemiBold))
         self.claude_models = QComboBox(self.claude_section)
         self.claude_models.setMinimumWidth(280)
@@ -198,7 +220,8 @@ class SettingsWindow(QWidget):
         effort_l = QVBoxLayout(self.effort_section)
         effort_l.setContentsMargins(0, 0, 0, 0)
         effort_l.setSpacing(6)
-        effort_title = QLabel("Hız", self.effort_section)
+        effort_title = QLabel(self.effort_section)
+        self._text(effort_title.setText, "settings.effort")
         effort_title.setFont(platform.system_font(pixel_size=14, weight=QFont.DemiBold))
         self.efforts = _ChoiceBar(self.effort_section)
         self.efforts.choice_selected.connect(self._on_effort_changed)
@@ -212,7 +235,8 @@ class SettingsWindow(QWidget):
         cursor_l = QVBoxLayout(self.cursor_section)
         cursor_l.setContentsMargins(0, 0, 0, 0)
         cursor_l.setSpacing(6)
-        cursor_title = QLabel("İmleç hızı", self.cursor_section)
+        cursor_title = QLabel(self.cursor_section)
+        self._text(cursor_title.setText, "settings.cursor")
         cursor_title.setFont(platform.system_font(pixel_size=14, weight=QFont.DemiBold))
         self.cursors = _ChoiceBar(self.cursor_section)
         self.cursors.choice_selected.connect(self._on_cursor_changed)
@@ -226,12 +250,11 @@ class SettingsWindow(QWidget):
         ptt_l = QVBoxLayout(ptt_section)
         ptt_l.setContentsMargins(0, 0, 0, 0)
         ptt_l.setSpacing(6)
-        ptt_title = QLabel("Bas-konuş tuşu", ptt_section)
+        ptt_title = QLabel(ptt_section)
+        self._text(ptt_title.setText, "settings.ptt")
         ptt_title.setFont(platform.system_font(pixel_size=14, weight=QFont.DemiBold))
-        ptt_desc = QLabel(
-            "Basılı tutarken dinler, bırakınca gönderir. Klavye tuşu ya da fare yan tuşu olabilir.",
-            ptt_section,
-        )
+        ptt_desc = QLabel(ptt_section)
+        self._text(ptt_desc.setText, "settings.ptt_help")
         ptt_desc.setWordWrap(True)
         ptt_desc.setProperty("role", "secondary")
         ptt_desc.setFont(platform.system_font(pixel_size=12))
@@ -241,7 +264,8 @@ class SettingsWindow(QWidget):
         self.ptt_label.setMinimumWidth(120)
         self.ptt_label.setObjectName("pttBadge")
         self.ptt_label.setFont(platform.system_font(pixel_size=13, weight=QFont.DemiBold))
-        self.ptt_change = QPushButton("Değiştir", ptt_section)
+        self.ptt_change = QPushButton(ptt_section)
+        self._text(self.ptt_change.setText, "settings.ptt_change")
         self.ptt_change.setCursor(Qt.PointingHandCursor)
         self.ptt_change.clicked.connect(self._on_ptt_change)
         ptt_row.addWidget(self.ptt_label)
@@ -260,10 +284,12 @@ class SettingsWindow(QWidget):
         footer = QHBoxLayout()
         footer.setSpacing(8)
         footer.addStretch(1)
-        self.refresh_button = QPushButton("CLI'ları yeniden tara", self)
+        self.refresh_button = QPushButton(self)
+        self._text(self.refresh_button.setText, "settings.rescan")
         self.refresh_button.setCursor(Qt.PointingHandCursor)
         self.refresh_button.clicked.connect(self._on_refresh)
-        self.close_button = QPushButton("Kapat", self)
+        self.close_button = QPushButton(self)
+        self._text(self.close_button.setText, "settings.close")
         self.close_button.setObjectName("accentButton")
         self.close_button.setCursor(Qt.PointingHandCursor)
         self.close_button.clicked.connect(self.close)
@@ -272,6 +298,15 @@ class SettingsWindow(QWidget):
         root.addLayout(footer)
 
         self.apply_theme(self._palette)
+
+    def _text(self, setter: Callable[[str], None], key: str) -> None:
+        """Show ``key`` in the current language, now and after every language change."""
+        self._texts.append((setter, key))
+        setter(t(key))
+
+    def retranslate(self) -> None:
+        for setter, key in self._texts:
+            setter(t(key))
 
     def _center_on_screen(self) -> None:
         screen = QGuiApplication.primaryScreen()
@@ -399,8 +434,13 @@ class SettingsWindow(QWidget):
             v = state.value
             ptt = v.ptt_label or "F8"
             self.ptt_label.setText(ptt)
-            capturing = ptt.startswith("Bir tuşa")
-            self.ptt_change.setEnabled(not capturing)
+            self.ptt_change.setEnabled(not v.capturing)
+
+            self.languages.clear()
+            for choice in state.languages:
+                self.languages.addItem(choice.label, choice.id)
+            self.languages.setCurrentIndex(self.languages.findData(v.language))
+            self.language_section.setVisible(bool(state.languages))
 
             o = state.options
             self.scanning_label.setVisible(o is None)
@@ -425,7 +465,7 @@ class SettingsWindow(QWidget):
                     rb.deleteLater()
                 self._brain_buttons.clear()
                 for b in o.brains:
-                    label = b.label if b.available else f"{b.label} · kurulu değil"
+                    label = b.label if b.available else f"{b.label} · {t('settings.missing')}"
                     rb = QRadioButton(label, self.brain_section)
                     rb.setProperty("brainId", b.id)
                     rb.setEnabled(b.available)
@@ -475,6 +515,11 @@ class SettingsWindow(QWidget):
             return
         self._send(cmd_setting("brain", brain_id))
 
+    def _on_language_changed(self, index: int) -> None:
+        if self._applying or index < 0:
+            return
+        self._send(cmd_setting("language", self.languages.itemData(index)))
+
     def _on_codex_changed(self, index: int) -> None:
         if self._applying or index < 0:
             return
@@ -500,7 +545,7 @@ class SettingsWindow(QWidget):
         self._send(cmd_setting("cursor", cursor_id))
 
     def _on_ptt_change(self) -> None:
-        self.ptt_label.setText("Bir tuşa veya fare tuşuna bas…")
+        self.ptt_label.setText(t("settings.ptt_press"))
         self.ptt_change.setEnabled(False)
         self._send(cmd_simple("ptt_capture"))
 

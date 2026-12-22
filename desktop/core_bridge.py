@@ -3,7 +3,8 @@
 Sunucu adı ForkdiveCore (\\\\.\\pipe\\ForkdiveCore), birden çok istemci olabilir, UTF-8 JSON satırları.
 """
 import json, os, queue, threading
-import live, prefs
+import i18n, live, prefs
+from i18n import t
 from PySide6.QtCore import QObject, QTimer, Signal
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 
@@ -23,7 +24,7 @@ class Bridge(QObject):
         QLocalServer.removeServer(NAME)
         self.server = QLocalServer()
         if not self.server.listen(NAME):
-            raise RuntimeError("ForkdiveCore borusu açılamadı: " + self.server.errorString())
+            raise RuntimeError("Cannot open the ForkdiveCore pipe: " + self.server.errorString())
         self.server.newConnection.connect(self.accept)
         self.timer = QTimer(); self.timer.timeout.connect(self.tick); self.timer.start(40)
 
@@ -36,9 +37,9 @@ class Bridge(QObject):
         self.send_settings(); self.refresh_options(); self.push()
 
     def dropped(self, s):
-        """The last interface is gone: nobody could stop the work any more, so stop it."""
+        """The last interface is gone: nobody could stop the work any more, so stop it. A short drop is not the end."""
         if self.socks.pop(s, None) is None: return
-        if not self.socks and not self.core.closing: self.core.stop()
+        if not self.socks: QTimer.singleShot(5000, lambda: self.socks or self.core.closing or self.core.stop())
         s.deleteLater()
 
     def emit(self, msg):
@@ -66,8 +67,10 @@ class Bridge(QObject):
 
     def send_settings(self):
         v = prefs.load()
-        v["ptt_label"] = "Bir tuşa veya fare tuşuna bas…" if self.core.capturing else prefs.key_label(v["ptt_vk"])
-        self.emit({"t": "settings", "value": v, **({"options": self.options} if self.options is not None else {})})
+        v["ptt_label"] = t("settings.ptt_press") if self.core.capturing else prefs.key_label(v["ptt_vk"])
+        v |= {"capturing": self.core.capturing, "lang": i18n.code()}
+        self.emit({"t": "settings", "value": v, "languages": prefs.languages(),
+                   **({"options": prefs.options(self.options)} if self.options is not None else {})})
 
     # --- komutlar ---
     def read(self, s):
@@ -77,7 +80,7 @@ class Bridge(QObject):
             except ValueError: continue
             try: self.command(msg)
             except Exception as e:                       # tek bir kötü komut çekirdeği düşürmesin
-                self.core.note("Komut hatası: " + str(e)[:200])
+                self.core.note(t("note.command_failed", error=str(e)[:200]))
 
     def command(self, m):
         core, c = self.core, m.get("c")
@@ -86,7 +89,7 @@ class Bridge(QObject):
         elif c == "abort": core.stop()
         elif c == "clear": core.clear()
         elif c == "settings":
-            prefs.save(dict(m.get("value") or {})); self.send_settings(); core.settings_changed()
+            core.speak_language(prefs.save(dict(m.get("value") or {}))["language"]); self.send_settings(); core.settings_changed()
         elif c == "ptt_capture":
             core.capture_ptt(self.send_settings); self.send_settings()
         elif c == "refresh": self.refresh_options()

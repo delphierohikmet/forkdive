@@ -5,6 +5,7 @@ import os
 import select
 import threading
 import time
+from i18n import t
 from .keysyms import _SYMS, keysym
 
 _local = threading.local()
@@ -231,7 +232,7 @@ def write(text):
 
 
 def permissions():
-    return [] if os.getenv("DISPLAY") else [dict(id="x11", ok=False, text="X11 oturumu açın.")]
+    return [] if os.getenv("DISPLAY") else [dict(id="x11", ok=False, text=t("allow.x11"))]
 
 
 def request_permissions():
@@ -397,7 +398,7 @@ class Watcher(_Listener):
 
 class Global(_Listener):
     can_capture = True
-    name = "Ctrl+Alt+Boşluk"
+    name = "Ctrl+Alt+Space"
 
     def __init__(self, on_toggle, on_ptt):
         self.toggle, self.ptt = on_toggle, on_ptt

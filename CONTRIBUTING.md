@@ -36,6 +36,12 @@ dotnet test ui-winui/Tests/Protocol.Tests.csproj     # Windows
 
 These do not touch your mouse, screen or network. `FORKDIVE_REAL=1 python -m unittest tests.test_real` **takes over the real mouse and keyboard** for a few seconds, so run it only when you mean to. Every pull request runs all of it on the three systems, then installs the finished package and opens it.
 
+## Translate it
+
+The interface's words are in `desktop/lang/`, one file per language. Copy `en.json` to your language's two-letter code, translate the values, keep the `{blanks}`, and put the language's own name in `name`. It then appears in Settings. The tests check that no key is missing.
+
+New text in the code goes through `t("key")` (`Lang.T` in C#), with the key added to every file.
+
 ## Pull requests
 
 - One change per pull request, with a test when the behaviour changes.

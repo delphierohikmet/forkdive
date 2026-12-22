@@ -12,13 +12,20 @@ import ApplicationServices as AX
 import Quartz as Q
 import ScreenCaptureKit as SC
 from PIL import Image
+from i18n import t
+from osal.power import awake
+
+
+def ready():
+    """False on the lock screen."""
+    return not (Q.CGSessionCopyCurrentDictionary() or {}).get("CGSSessionScreenIsLocked", False)
 
 
 def permissions():
     return [dict(id=k, ok=bool(test()), text=text) for k, test, text in (
-        ("accessibility", AX.AXIsProcessTrusted, "Erişilebilirlik izni verin."),
-        ("screen", Q.CGPreflightScreenCaptureAccess, "Ekran kaydı izni verin."),
-        ("input", Q.CGPreflightListenEventAccess, "Giriş izleme izni verin."))]
+        ("accessibility", AX.AXIsProcessTrusted, t("allow.accessibility")),
+        ("screen", Q.CGPreflightScreenCaptureAccess, t("allow.screen")),
+        ("input", Q.CGPreflightListenEventAccess, t("allow.input")))]
 
 
 def request_permissions():
@@ -34,7 +41,7 @@ def _rect(r):
 def _screens():
     err, ids, count = Q.CGGetActiveDisplayList(64, None, None)
     if err or not count:
-        raise OSError("Etkin ekran bulunamadı.")
+        raise OSError("No active display was found")
     return {_rect(Q.CGDisplayBounds(i)): i for i in ids[:count]}
 
 
@@ -59,9 +66,9 @@ def _wait(start, *args):
         ready.set()
     start(*args, done)
     if not ready.wait(5):
-        raise OSError("Ekran yakalama zaman aşımı.")
+        raise OSError("Screen capture timed out")
     if result[0] is None:
-        raise OSError(f"Ekran kaydı iznini denetleyin. {result[1]}")
+        raise OSError(f"{t('allow.screen')} {result[1]}")
     return result[0]
 
 
@@ -71,7 +78,7 @@ def _raw(rect):
                     False, True)
     screen = next((d for d in content.displays() if d.displayID() == display), None)
     if screen is None:
-        raise OSError("Ekran değişti, yeniden deneyin.")
+        raise OSError("The display changed, retry the action")
     exclude = [a for a in content.applications() if _own(a.processID(), a.applicationName())]
     filt = SC.SCContentFilter.alloc().initWithDisplay_excludingApplications_exceptingWindows_(screen, exclude, [])
     cfg = SC.SCStreamConfiguration.alloc().init()
@@ -132,9 +139,9 @@ def bring(h):
     app = _app(h[0])
     win = _window(h)
     if not app or not win or not app.activateWithOptions_(A.NSApplicationActivateIgnoringOtherApps):
-        raise ValueError("Pencere bulunamadı veya Erişilebilirlik izni eksik.")
+        raise ValueError("Window not found, or the Accessibility permission is missing")
     if AX.AXUIElementPerformAction(win, "AXRaise"):
-        raise OSError("Pencere öne getirilemedi.")
+        raise OSError("Could not bring the window to the front")
 
 
 def give_focus():
@@ -142,7 +149,7 @@ def give_focus():
     if app and _own(app.processIdentifier(), app.localizedName()):
         h = front()
         if not h:
-            raise ValueError("Önce hedef pencereyi açın.")
+            raise ValueError("Open the target window first")
         bring(h)
         time.sleep(.08)
 
@@ -178,9 +185,9 @@ def apps():
 
 def launch(path):
     if not Path(path).is_absolute() or not path.endswith(".app"):
-        raise ValueError("Geçersiz uygulama yolu.")
+        raise ValueError("Invalid application path")
     if subprocess.run(["/usr/bin/open", path], capture_output=True).returncode:
-        raise OSError(f"Uygulama açılamadı. {path}")
+        raise OSError(f"Cannot launch {path}")
 
 
 def read(hwnds, timeout=.4):
@@ -211,13 +218,13 @@ def read(hwnds, timeout=.4):
 
 def select(tab, timeout=1.5):
     if AX.AXUIElementPerformAction(tab.el, "AXPress"):
-        raise ValueError("Sekme bulunamadı.")
+        raise ValueError("Tab not found")
     until = time.monotonic() + timeout
     while time.monotonic() < until:
         if _get(tab.el, "Value") or _get(tab.el, "Selected"):
             return
         time.sleep(.03)
-    raise ValueError("Sekme değişimi doğrulanamadı.")
+    raise ValueError("Could not confirm the tab change")
 
 # Windows VK -> Carbon virtual keycode
 CODES = {**dict(zip(range(65, 91), (0,11,8,2,14,3,5,4,34,38,40,37,46,45,31,35,12,15,1,17,32,9,13,7,16,6))),
@@ -237,7 +244,7 @@ _click = (None, 0, 0)
 
 def _post(event):
     if event is None or not AX.AXIsProcessTrusted():
-        raise OSError("Forkdive için Erişilebilirlik izni verin.")
+        raise OSError(t("allow.accessibility"))
     Q.CGEventSetIntegerValueField(event, Q.kCGEventSourceUserData, TAG)
     Q.CGEventSetFlags(event, _flags)
     Q.CGEventPost(Q.kCGHIDEventTap, event)
@@ -260,7 +267,7 @@ def write(text):
     import hands
     target = front()
     if not target:
-        raise ValueError("Önce hedef pencereyi açın.")
+        raise ValueError("Open the target window first")
     for ch in text:
         hands.check()
         if front() != target:
@@ -344,7 +351,7 @@ class _Tap:
         self.thread = threading.Thread(target=run, daemon=True)
         self.thread.start()
         if not ready.wait(3) or not self.loop:
-            raise OSError("Forkdive için Giriş İzleme izni verin.")
+            raise OSError(t("allow.input"))
 
     def off(self):
         if self.loop:

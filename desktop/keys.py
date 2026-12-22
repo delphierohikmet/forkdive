@@ -23,7 +23,7 @@ else:
             class Keys(QAbstractNativeEventFilter):
                 """Çubuğu göster veya gizle. Kısayol başka programdaysa sıradaki denenir."""
                 ID = 1701
-                CHOICES = (("Ctrl+Alt+Boşluk", 0x4003, 0x20), ("Ctrl+Shift+Boşluk", 0x4006, 0x20), ("Ctrl+Alt+F", 0x4003, 0x46))
+                CHOICES = (("Ctrl+Alt+Space", 0x4003, 0x20), ("Ctrl+Shift+Space", 0x4006, 0x20), ("Ctrl+Alt+F", 0x4003, 0x46))
 
                 def __init__(self, fire):
                     super().__init__(); self.fire = fire

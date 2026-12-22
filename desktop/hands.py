@@ -14,6 +14,8 @@ front, bring, Watcher = native.front, native.bring, native.Watcher
 permissions, request_permissions = native.permissions, native.request_permissions
 give_focus, clear_way = native.give_focus, native.clear_way
 _raw, _jump = native._raw, native._jump
+ready = getattr(native, "ready", lambda: True)      # ekran görülebilir ve tıklanabilir mi (kilitli değil)
+awake = native.awake                                # uzun işte bilgisayar uyumasın, ekran kararmasın
 if sys.platform == "win32":
     is_own = native.is_own
 

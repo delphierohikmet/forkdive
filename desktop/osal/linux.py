@@ -1,5 +1,6 @@
 ﻿"""Linux session selection and XDG applications."""
 import os
+from .power import awake
 
 if os.getenv("XDG_SESSION_TYPE") == "wayland" or (
         os.getenv("WAYLAND_DISPLAY") and os.getenv("XDG_SESSION_TYPE") != "x11"):

@@ -16,6 +16,7 @@ public partial class App : Application
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
         _ui = DispatcherQueue.GetForCurrentThread();
+        Lang.Use(Lang.Saved());
         _bar = new BarWindow(_pipe, OpenSettings, Quit);
         _pipe.Received += ev => _ui.TryEnqueue(() => Handle(ev));
         _pipe.ConnectionChanged += up => _ui.TryEnqueue(() => _bar?.SetConnected(up));
@@ -48,6 +49,7 @@ public partial class App : Application
             case CoreEvent.Quit: Quit(); break;
             case CoreEvent.Settings s:
                 _lastSettings = s.State;
+                if (s.State.Value.Lang != "" && Lang.Use(s.State.Value.Lang)) { _bar.Translate(); _settings?.Translate(); }
                 _settings?.Apply(s.State);
                 break;
         }

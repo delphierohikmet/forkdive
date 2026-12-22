@@ -21,7 +21,8 @@ if "--engine" in sys.argv:                               # arayüz kütüphanesi
 from PySide6.QtCore import QLockFile, QObject, QProcess, QTimer, Signal
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
-import apps_index, bubble, halo, keys, live, models, prefs
+import apps_index, bubble, halo, i18n, keys, live, models, prefs
+from i18n import t
 
 
 class Core(QObject):
@@ -32,6 +33,7 @@ class Core(QObject):
     captured = Signal(object)
     fetched = Signal(object)
     changed = Signal()
+    translated = Signal()             # the interface language changed
 
     def __init__(self):
         super().__init__()
@@ -48,6 +50,9 @@ class Core(QObject):
         self.text = ""                    # çubuğun üstündeki bilgi satırı (hata, ayar)
         self.engine = None; self.engine_ready = False; self.engine_key = None
         self.queue = []; self.crashes = []; self.closing = False
+        self.resuming = False             # motor iş ortasında öldü: yenisi kaldığı yerden sürdürsün
+        self.resumes = self.silent = 0    # bu istekte kaç kez sürdürüldü; motor kaç yoklamadır sessiz
+        self.pulse = QTimer(self); self.pulse.timeout.connect(self.check_engine); self.pulse.start(15000)
         self.bubble = bubble.Bubble(); self.halo = halo.Halo()
         self.heard.connect(self.on_live); self.said.connect(self.on_hold)
         self.note_timer = QTimer(self); self.note_timer.setSingleShot(True); self.note_timer.timeout.connect(lambda: self.note(""))
@@ -61,13 +66,13 @@ class Core(QObject):
     # --- durum ---
     def snapshot(self):
         listening = self.live is not None or self.hold is not None
-        if self.capturing: hint = "Bas-konuş için bir tuşa bas…"
-        elif listening: hint = "Dinliyorum…"
-        elif self.decoding: hint = "Anlıyorum…"
-        elif self.paused: hint = "Sen kullanırken bekliyorum"
-        elif self.question: hint = "Cevabını söyle ya da yaz"
-        elif not self.keys_on: hint = "Yaz ya da mikrofona bas"
-        else: hint = f"Yaz ya da {prefs.key_label(self.vk)} basılı tut, söyle"
+        if self.capturing: hint = t("hint.capture")
+        elif listening: hint = t("hint.listening")
+        elif self.decoding: hint = t("hint.decoding")
+        elif self.paused: hint = t("hint.paused")
+        elif self.question: hint = t("hint.question")
+        elif not self.keys_on: hint = t("hint.no_keys")
+        else: hint = t("hint.ready", key=prefs.key_label(self.vk))
         return {"t": "ui", "placeholder": hint, "text": self.text, "mode": "agent" if self.busy else "", "live": listening,
                 "busy": self.busy, "note": self.capturing or listening or self.decoding or self.paused, "question": self.question}
 
@@ -97,6 +102,13 @@ class Core(QObject):
         exe, *args = runtime.command("--engine")
         self.stale = False
         p.start(exe, args)
+        self.silent = 0
+        if self.resuming: self.resuming = False; self.tell(c="resume")
+
+    def check_engine(self):
+        """Çalışan motor 20 saniyede bir ses verir. İki dakika susarsa donmuştur. Yoklama sayılır, saat değil: bilgisayar uyumuş olabilir."""
+        self.silent = self.silent + 1 if self.busy and self.engine and not self.stopping else 0
+        if self.silent >= 8: self.silent = 0; self.engine.kill()          # gerisi gone()'da
 
     def tell(self, **msg):
         if self.engine and self.engine.state() != QProcess.NotRunning:
@@ -105,7 +117,7 @@ class Core(QObject):
     def read(self, p):
         while p.canReadLine():
             kind, _, rest = bytes(p.readLine()).decode("utf8", "replace").strip().partition(" ")
-            if p is self.engine: self.on_engine(kind, rest)
+            if p is self.engine: self.silent = 0; self.on_engine(kind, rest)
 
     def on_engine(self, kind, rest):
         if self.stopping and kind not in ("ready", "stopped", "error"): return     # durdurulan işten kalanlar
@@ -115,6 +127,8 @@ class Core(QObject):
             if rest.split(" ")[0] in ("click", "double", "right", "middle"): self.halo.pulse()
         elif kind == "say":
             self.speak(rest)
+        elif kind == "cut":                                  # önceki açılıştan yarım kalan iş; kendiliğinden başlamaz
+            if not self.busy: self.note(t("note.unfinished", task=rest), 20); self.emit({"t": "peek"})
         elif kind == "paused": self.set(paused=True)
         elif kind == "resumed": self.set(paused=False)
         elif kind == "ask":
@@ -128,10 +142,10 @@ class Core(QObject):
             if asked: self.quiet()
             self.set(busy=self.again, paused=False); self.again = False
         elif kind == "error":
-            self.set(busy=False, paused=False); self.note(rest or "Bir sorun oldu.", 12)
+            self.set(busy=False, paused=False); self.note(rest or t("note.error"), 12)
         elif kind == "need":                                 # sistem izni eksik; yeni izni ancak yeni süreç görür
             self.stale = True
-            self.set(busy=False, paused=False); self.note(rest + " Sonra isteğini tekrar söyle.", 0); self.emit({"t": "peek"})
+            self.set(busy=False, paused=False); self.note(rest + " " + t("note.repeat"), 0); self.emit({"t": "peek"})
 
     def speak(self, text, seconds=None):
         """Cevabı imlecin yanında göster; pencerenin yer seçemediği masaüstlerinde çubukta."""
@@ -145,16 +159,19 @@ class Core(QObject):
         was = self.busy
         if self.closing: return
         now = time.monotonic(); self.crashes = [t for t in self.crashes if now - t < 60] + [now]
-        self.set(busy=False, paused=False, question=False)
+        if was and len(self.crashes) <= 3 and self.resumes < 5:
+            self.resumes += 1; self.resuming = True
+            self.set(paused=False, question=False); self.note(t("note.engine_resumed"))
+        else: self.set(busy=False, paused=False, question=False)
         if len(self.crashes) > 3:
-            if not self.text: self.note("Motor açılamadı. Ayarlar'dan beyin seçimini kontrol et.", 0)
+            if not self.text: self.note(t("note.engine_failed"), 0)
             return                                       # sıradaki istekte yeniden denenir
-        if was and not self.text: self.note("Motor durdu, yeniden başlattım. İsteğini tekrar söyle.")
+        if was and not self.resuming and not self.text: self.note(t("note.engine_restarted"))
         QTimer.singleShot(500 * len(self.crashes), lambda: self.engine or self.closing or self.start_engine())
 
     def restart_engine(self):
         p, self.engine = self.engine, None
-        self.stopping = self.again = False
+        self.stopping = self.again = self.resuming = False
         if p:
             p.closeWriteChannel()
             QTimer.singleShot(3000, lambda: p.kill() if p.state() != QProcess.NotRunning else None)
@@ -166,11 +183,16 @@ class Core(QObject):
         if not self.busy and self.engine_key != self.key():
             self.crashes.clear(); self.note(""); self.restart_engine()
 
+    def speak_language(self, choice):
+        """Use another interface language at once. The engine reads it with the next request."""
+        if i18n.use(choice): self.note(""); self.translated.emit()
+
     # --- istekler ---
     def ask(self, text):
         text = text.strip()
         if not text: return
         if not self.busy: self.settings_changed()
+        self.resumes = 0
         if self.stale and not self.busy: self.restart_engine()
         if not self.engine: self.start_engine()
         self.note("")
@@ -187,14 +209,14 @@ class Core(QObject):
 
     def stop(self):
         """Dur: elini çek, dinlemeyi bırak."""
-        self.quiet(); self.again = False
+        self.quiet(); self.again = self.resuming = False
         if self.busy or self.question:
             self.stopping = True; self.tell(c="stop"); self.stop_timer.start(2500)    # cevap gelmezse yeniden başlat
         self.note("")
         self.set(busy=False, paused=False, question=False)
 
     def clear(self):
-        self.stop(); self.tell(c="clear"); self.note("Yeni konuşma. Öncekileri unuttum.", 3)
+        self.stop(); self.tell(c="clear"); self.note(t("note.cleared"), 3)
 
     # --- ses ---
     def toggle_live(self):
@@ -208,18 +230,18 @@ class Core(QObject):
     def on_live(self, ev):
         session, kind, _, text = ev
         if session is not self.live: return
-        if kind == "error": self.toggle_live(); self.note("Mikrofon açılamadı: " + text[:200], 12)
+        if kind == "error": self.toggle_live(); self.note(t("note.mic_failed", error=text[:200]), 12)
         elif kind == "end": self.ask(text)
 
     def voice_ready(self):
         if self.model == "ok": return True
         if self.model == "none": self.fetch_model()
-        else: self.note("Ses modeli iniyor, bitince konuşabilirsin. Şimdilik yazabilirsin.")
+        else: self.note(t("note.model_wait"))
         return False
 
     def fetch_model(self):
         """Ses modelini arka planda indir; ilerlemeyi çubukta göster."""
-        self.model = "loading"; self.note("Ses modeli hazırlanıyor…", 0)
+        self.model = "loading"; self.note(t("note.model_preparing"), 0)
         def work():
             try: models.fetch(lambda n: self.fetched.emit(n), self.cancel); self.fetched.emit("ok")
             except OSError as e: self.fetched.emit(e)
@@ -227,9 +249,9 @@ class Core(QObject):
 
     def on_fetched(self, ev):
         if self.closing: return
-        if ev == "ok": self.model = "ok"; self.note("Ses hazır. " + self.snapshot()["placeholder"] + ".", 8)
-        elif isinstance(ev, int): self.note(f"Ses modeli iniyor · %{ev}. Bu bir kez olur.", 0)
-        else: self.model = "none"; self.note(f"Ses modeli inemedi ({str(ev)[:120]}). Yeniden denemek için mikrofona bas.", 0)
+        if ev == "ok": self.model = "ok"; self.note(t("note.model_ready", hint=self.snapshot()["placeholder"]), 8)
+        elif isinstance(ev, int): self.note(t("note.model_progress", percent=ev), 0)
+        else: self.model = "none"; self.note(t("note.model_failed", error=str(ev)[:120]), 0)
 
     def on_ptt(self, down):
         if self.capturing: return
@@ -244,7 +266,7 @@ class Core(QObject):
         job, kind, text = ev
         if job.dropped: return
         self.hold = None; self.decoding = False; live.level = 0.0
-        if kind == "error": self.note("Mikrofon açılamadı: " + text[:200], 12)
+        if kind == "error": self.note(t("note.mic_failed", error=text[:200]), 12)
         self.changed.emit()
         if kind == "text": self.ask(text)
 
@@ -257,14 +279,14 @@ class Core(QObject):
                 self.keys_told = True
                 if sys.platform == "darwin":             # izin pencerelerini bir kez aç
                     import hands; hands.request_permissions()
-                self.note(f"Kısayol tuşları kapalı: {e} Yazarak ya da mikrofona basarak kullanabilirsin.", 20)
+                self.note(t("note.keys_off", error=e), 20)
         QTimer.singleShot(5000, self.listen_keys)
 
     def capture_ptt(self, done):
         """Bas-konuş tuşunu seç: basılan bir sonraki tuş ya da fare tuşu (sol, sağ tık ve Esc hariç)."""
         if self.capturing: return
         if not self.keys or not self.keys.can_capture:
-            self.note("Bu masaüstünde kısayolu sistem ayarlarının klavye bölümünden değiştirebilirsin.", 10); done(); return
+            self.note(t("note.keys_system"), 10); done(); return
         self.capture_done = done
         self.set(capturing=True); self.keys.capture(self.captured.emit, 10)
 
@@ -292,6 +314,7 @@ def check():
     import eyes, hands, tabs                             # noqa: F401
     import certifi, sounddevice
     assert Path(certifi.where()).is_file()
+    assert i18n.available(), "language files missing"
     print("forkdive", runtime.VERSION, sys.platform, "speech:", models.kind(), "audio:", sounddevice.get_portaudio_version()[1])
     if runtime.FROZEN and not runtime.speech_bin().is_file(): print("speech worker missing"); return 1
     if sys.platform != "win32":
@@ -310,23 +333,28 @@ def core_main():
     if not lock.tryLock(0): return 0                     # çekirdek zaten çalışıyor
     app = QApplication([]); app.setApplicationName("Forkdive"); app.setDesktopFileName("dev.zers.forkdive")
     app.setQuitOnLastWindowClosed(False)
+    i18n.use(prefs.load()["language"])
     icon = R / "assets" / ("Forkdive.ico" if sys.platform == "win32" else "forkdive.png")
     app.setWindowIcon(QIcon(str(icon)))
     core = Core()
     bridge = core_bridge.Bridge(app, core)
-    tray = QSystemTrayIcon(app.windowIcon()); tray.setToolTip("Forkdive")
+    tray = QSystemTrayIcon(app.windowIcon())
     menu = QMenu()
-    menu.addAction("Göster", lambda: bridge.emit({"t": "show"}))
-    menu.addAction("Yeni konuşma", core.clear)
-    menu.addSeparator(); menu.addAction("Forkdive'dan çık", lambda: bridge.quit())
+    actions = [(menu.addAction("", lambda: bridge.emit({"t": "show"})), "bar.show"), (menu.addAction("", core.clear), "bar.new")]
+    menu.addSeparator(); actions.append((menu.addAction("", lambda: bridge.quit()), "bar.quit"))
+    def words():
+        for action, key in actions: action.setText(t(key))
+        name = core.keys.name if core.keys else ""
+        tray.setToolTip("Forkdive" + (" · " + i18n.shortcut(name) if name else ""))
+    words(); core.translated.connect(words)
     tray.setContextMenu(menu)
     tray.activated.connect(lambda r: bridge.emit({"t": "toggle"}) if r == QSystemTrayIcon.Trigger else None)
     tray.show()
     bridge.toggled.connect(lambda: bridge.emit({"t": "toggle"}))
     core.keys = keys.Global(bridge.toggled.emit, core.ptt.emit); core.listen_keys()
-    if core.keys.name: tray.setToolTip("Forkdive · " + core.keys.name)
-    if sys.platform == "win32" and core.keys.name != "Ctrl+Alt+Boşluk":
-        core.note(f"Ctrl+Alt+Boşluk başka bir programda. {core.keys.name + ' çubuğu açar.' if core.keys.name else 'Çubuğu tepsi simgesinden aç.'}")
+    words()
+    if sys.platform == "win32" and core.keys.name != "Ctrl+Alt+Space":
+        core.note(t("note.shortcut_taken" if core.keys.name else "note.shortcut_none", taken=i18n.shortcut("Ctrl+Alt+Space"), name=i18n.shortcut(core.keys.name)))
     apps_index.load(); core.start_engine()
     if core.model == "none": core.fetch_model()
     app.aboutToQuit.connect(core.shutdown)

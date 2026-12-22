@@ -1,6 +1,7 @@
 """Ses modeli: ilk açılışta bir kez iner, SHA-256 ile doğrulanır. Ekran kartı olan bilgisayarda büyük, olmayanda küçük model."""
 import hashlib, os, ssl, subprocess, sys, threading, urllib.request
 import runtime, userdata
+from i18n import t
 
 URL = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/"
 MODELS = {
@@ -54,10 +55,10 @@ def fetch(progress, cancelled=threading.Event()):
                     if cancelled.is_set(): return
                     f.write(block); have += len(block)
                     if have * 100 // size != shown: shown = have * 100 // size; progress(shown)
-    if have != size: raise OSError("bağlantı yarıda kesildi")
+    if have != size: raise OSError(t("speech.cut"))
     sha = hashlib.sha256()
     with open(part, "rb") as f:
         while block := f.read(1 << 20): sha.update(block)
     if sha.hexdigest() != digest:
-        part.unlink(); raise OSError("inen dosya bozuk")
+        part.unlink(); raise OSError(t("speech.corrupt"))
     os.replace(part, path)

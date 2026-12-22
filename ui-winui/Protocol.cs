@@ -25,9 +25,12 @@ public sealed record SettingsValue(
     string ClaudeModel = "",
     string Effort = "",
     string PttLabel = "",
-    string Cursor = "");
+    string Cursor = "",
+    string Language = "auto",
+    string Lang = "",   // the language "auto" stands for
+    bool Capturing = false);
 
-public sealed record SettingsState(SettingsValue Value, SettingsOptions? Options);
+public sealed record SettingsState(SettingsValue Value, SettingsOptions? Options, IReadOnlyList<EffortOption>? Languages = null);
 
 public abstract record CoreEvent
 {
@@ -78,11 +81,15 @@ public static class Protocol
             case "settings":
                 if (o["value"] is not JsonObject val) return null;
                 var value = new SettingsValue(Str(val, "brain"), Str(val, "codex_model"), Str(val, "claude_model"),
-                    Str(val, "effort"), Str(val, "ptt_label"), Str(val, "cursor"));
-                return new CoreEvent.Settings(new SettingsState(value, ParseOptions(o["options"] as JsonObject)));
+                    Str(val, "effort"), Str(val, "ptt_label"), Str(val, "cursor"),
+                    Str(val, "language", "auto"), Str(val, "lang"), Bool(val, "capturing", false));
+                return new CoreEvent.Settings(new SettingsState(value, ParseOptions(o["options"] as JsonObject), Choices(o, "languages")));
             default: return null;
         }
     }
+
+    static List<EffortOption> Choices(JsonObject o, string key) => (o[key] as JsonArray ?? new JsonArray()).OfType<JsonObject>()
+        .Select(e => new EffortOption(Str(e, "id"), Str(e, "label"))).ToList();
 
     static SettingsOptions? ParseOptions(JsonObject? o)
     {
@@ -92,10 +99,8 @@ public static class Protocol
             b["path"] is JsonValue p && p.TryGetValue(out string? ps) ? ps : null,
             (b["models"] as JsonArray ?? new JsonArray()).OfType<JsonObject>()
                 .Select(m => new ModelOption(Str(m, "id"), Str(m, "label"))).ToList())).ToList();
-        List<EffortOption> Choices(string key) => (o[key] as JsonArray ?? new JsonArray()).OfType<JsonObject>()
-            .Select(e => new EffortOption(Str(e, "id"), Str(e, "label"))).ToList();
         string? error = o["error"] is JsonValue ev && ev.TryGetValue(out string? es) ? es : null;
-        return new SettingsOptions(brains, Choices("efforts"), Choices("cursors"), error);
+        return new SettingsOptions(brains, Choices(o, "efforts"), Choices(o, "cursors"), error);
     }
 
     static string Line(JsonObject o) => o.ToJsonString(new JsonSerializerOptions

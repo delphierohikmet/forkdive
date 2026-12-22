@@ -4,22 +4,23 @@ Dosya: userdata.DIR/settings.json. Hem çekirdek hem motor okur; yalnızca stand
 """
 import json, os, shutil, subprocess, sys
 from pathlib import Path
-import userdata
+import i18n, userdata
+from i18n import t
 
 FILE = userdata.DIR / "settings.json"
 
 BRAINS = ("auto", "codex", "claude")
 EFFORTS = ("low", "medium", "high")
 CURSORS = ("fast", "balanced", "deliberate")
-DEFAULTS = {"brain": "auto", "codex_model": "gpt-6.1-terra", "claude_model": "claude-haiku-5-5", "effort": "low", "ptt_vk": 0x77, "cursor": "balanced"}
+DEFAULTS = {"brain": "auto", "codex_model": "gpt-6.1-terra", "claude_model": "claude-haiku-5-5", "effort": "low", "ptt_vk": 0x77, "cursor": "balanced", "language": "auto"}
 
 # Claude Code CLI'da model listeleme komutu yok; güncel görsel destekli modeller.
 CLAUDE_MODELS = [
-    {"id": "claude-haiku-5-5", "label": "Claude Haiku 5.5 · en hızlı"},
-    {"id": "claude-sonnet-5-6", "label": "Claude Sonnet 5.6 · dengeli"},
+    {"id": "claude-haiku-5-5", "label": "Claude Haiku 5.5", "hint": "model.fastest"},
+    {"id": "claude-sonnet-5-6", "label": "Claude Sonnet 5.6", "hint": "model.balanced"},
     {"id": "claude-sonnet-5-5", "label": "Claude Sonnet 5.5"},
-    {"id": "claude-opus-5-6", "label": "Claude Opus 5.6 · daha akıllı"},
-    {"id": "claude-fable-5-2", "label": "Claude Fable 5.2 · en yetenekli, yavaş"},
+    {"id": "claude-opus-5-6", "label": "Claude Opus 5.6", "hint": "model.smarter"},
+    {"id": "claude-fable-5-2", "label": "Claude Fable 5.2", "hint": "model.best"},
 ]
 
 
@@ -36,6 +37,7 @@ def clean(s):
     if s.get("brain") in BRAINS: out["brain"] = s["brain"]
     if s.get("effort") in EFFORTS: out["effort"] = s["effort"]
     if s.get("cursor") in CURSORS: out["cursor"] = s["cursor"]
+    if s.get("language") in [c for c, _ in i18n.available()]: out["language"] = s["language"]
     v = s.get("ptt_vk")
     if isinstance(v, int) and 3 <= v <= 254: out["ptt_vk"] = v
     for k in ("codex_model", "claude_model"):
@@ -45,20 +47,23 @@ def clean(s):
     return out
 
 
-NAMES = {0x08: "Geri silme", 0x09: "Tab", 0x0D: "Enter", 0x10: "Shift", 0x11: "Ctrl", 0x12: "Alt", 0x13: "Pause", 0x14: "Caps Lock",
-         0x20: "Boşluk", 0x21: "Page Up", 0x22: "Page Down", 0x23: "End", 0x24: "Home", 0x25: "Sol ok", 0x26: "Yukarı ok",
-         0x27: "Sağ ok", 0x28: "Aşağı ok", 0x2C: "Print Screen", 0x2D: "Insert", 0x2E: "Delete", 0x5B: "Sol Super", 0x5C: "Sağ Super",
-         0x90: "Num Lock", 0x91: "Scroll Lock", 0xA0: "Sol Shift", 0xA1: "Sağ Shift", 0xA2: "Sol Ctrl", 0xA3: "Sağ Ctrl",
-         0xA4: "Sol Alt", 0xA5: "Sağ Alt"}
-if sys.platform == "darwin": NAMES |= {0x5B: "Sol Command", 0x5C: "Sağ Command", 0xA4: "Sol Option", 0xA5: "Sağ Option"}
-MOUSE = {4: "Fare orta tuşu", 5: "Fare yan tuşu (geri)", 6: "Fare yan tuşu (ileri)"}
+NAMES = {0x09: "Tab", 0x0D: "Enter", 0x10: "Shift", 0x11: "Ctrl", 0x12: "Alt", 0x13: "Pause", 0x14: "Caps Lock",
+         0x21: "Page Up", 0x22: "Page Down", 0x23: "End", 0x24: "Home", 0x2C: "Print Screen", 0x2D: "Insert", 0x2E: "Delete",
+         0x90: "Num Lock", 0x91: "Scroll Lock"}
+WORDS = {0x08: "key.backspace", 0x20: "key.space", 0x25: "key.left", 0x26: "key.up", 0x27: "key.right", 0x28: "key.down",
+         4: "key.mouse_middle", 5: "key.mouse_back", 6: "key.mouse_forward"}
+MAC = sys.platform == "darwin"
+SIDES = {0x5B: "Command" if MAC else "Super", 0xA0: "Shift", 0xA2: "Ctrl", 0xA4: "Option" if MAC else "Alt"}     # the right one is the next code
 
 def key_label(vk):
-    """Sanal tuş kodunun okunur adı: F8, Fare yan tuşu (geri), Sağ Ctrl..."""
-    if vk in MOUSE: return MOUSE[vk]
+    """The readable name of a virtual key: F8, Mouse side button (back), Right Ctrl..."""
+    if vk in WORDS: return t(WORDS[vk])
     if 0x70 <= vk <= 0x87: return f"F{vk - 0x6F}"
+    if vk in SIDES: return t("key.left_of", key=SIDES[vk])
+    if vk - 1 in SIDES: return t("key.right_of", key=SIDES[vk - 1])
     if sys.platform != "win32":
-        return NAMES.get(vk) or (chr(vk) if 0x30 <= vk <= 0x5A else f"Sayısal {vk - 0x60}" if 0x60 <= vk <= 0x69 else f"Tuş {vk}")
+        if 0x60 <= vk <= 0x69: return t("key.numpad", n=vk - 0x60)
+        return NAMES.get(vk) or (chr(vk) if 0x30 <= vk <= 0x5A else t("key.other", n=vk))
     try:
         import ctypes
         u = ctypes.windll.user32
@@ -68,7 +73,7 @@ def key_label(vk):
         if sc and u.GetKeyNameTextW((sc << 16) | (ext << 24), buf, 64): return buf.value
     except Exception:
         pass
-    return f"Tuş {vk}"
+    return t("key.other", n=vk)
 
 
 def save(s):
@@ -109,16 +114,28 @@ def codex_models(exe):
 
 
 def detect():
-    """Bu bilgisayardaki CLI'lar ve seçilebilir modeller. Birkaç saniye sürebilir (codex debug models)."""
+    """The CLIs on this computer and their models, without words. May take seconds (codex debug models)."""
     codex, claude = which("codex"), which("claude")
     return {
         "brains": [
-            {"id": "auto", "label": "Otomatik · önce ChatGPT, kota dolunca Claude", "available": bool(codex or claude), "models": []},
-            {"id": "codex", "label": "ChatGPT · Codex CLI", "available": bool(codex), "path": codex or "",
+            {"id": "auto", "available": bool(codex or claude), "models": []},
+            {"id": "codex", "available": bool(codex), "path": codex or "",
              "models": codex_models(codex) if codex else []},
-            {"id": "claude", "label": "Claude · Claude Code CLI", "available": bool(claude), "path": claude or "",
+            {"id": "claude", "available": bool(claude), "path": claude or "",
              "models": CLAUDE_MODELS if claude else []},
         ],
-        "efforts": [{"id": "low", "label": "Hızlı"}, {"id": "medium", "label": "Dengeli"}, {"id": "high", "label": "Derin"}],
-        "cursors": [{"id": "fast", "label": "Anında"}, {"id": "balanced", "label": "Dengeli"}, {"id": "deliberate", "label": "Yavaş"}],
     }
+
+
+def options(found):
+    """What detect() found, with everything Settings offers named in the current language."""
+    if "error" in found: return found
+    names = {"auto": t("brain.auto"), "codex": "ChatGPT · Codex CLI", "claude": "Claude · Claude Code CLI"}
+    def model(m): return {"id": m["id"], "label": m["label"] + (" · " + t(m["hint"]) if m.get("hint") else "")}
+    return {"brains": [{**b, "label": names[b["id"]], "models": [model(m) for m in b["models"]]} for b in found["brains"]],
+            "efforts": [{"id": e, "label": t("effort." + e)} for e in EFFORTS],
+            "cursors": [{"id": c, "label": t("cursor." + c)} for c in CURSORS]}
+
+
+def languages():
+    return [{"id": "auto", "label": t("settings.language_auto")}, *({"id": c, "label": n} for c, n in i18n.available())]

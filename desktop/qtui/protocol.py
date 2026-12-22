@@ -58,12 +58,16 @@ class SettingsValue:
     effort: str = ""
     ptt_label: str = ""
     cursor: str = ""
+    language: str = "auto"
+    lang: str = ""  # the language "auto" stands for
+    capturing: bool = False
 
 
 @dataclass(frozen=True)
 class SettingsState:
     value: SettingsValue
     options: SettingsOptions | None
+    languages: tuple[ChoiceOption, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -233,8 +237,11 @@ def parse_event(line: str) -> CoreEvent | None:
             effort=_str(val_raw, "effort"),
             ptt_label=_str(val_raw, "ptt_label"),
             cursor=_str(val_raw, "cursor"),
+            language=_str(val_raw, "language", "auto"),
+            lang=_str(val_raw, "lang"),
+            capturing=_bool(val_raw, "capturing"),
         )
-        return SettingsEvent(SettingsState(value=value, options=_parse_options(obj.get("options"))))
+        return SettingsEvent(SettingsState(value, _parse_options(obj.get("options")), _parse_choices(obj.get("languages"))))
     return None
 
 

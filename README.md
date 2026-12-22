@@ -9,7 +9,7 @@
 
 Say "open Paint" or "go back to the YouTube tab". Forkdive looks at the screen, then moves the real mouse, types and opens apps until the job is done. It runs on the ChatGPT or Claude plan you already have, through the Codex CLI or Claude Code.
 
-> **Language:** version 1 understands spoken Turkish, and its interface is Turkish. Other languages are first on the [roadmap](ROADMAP.md), and a good place to help.
+> **Language:** the interface is in English and Turkish. Speech is understood in Turkish only for now; other languages are first on the [roadmap](ROADMAP.md), and a good place to help.
 
 ## Install
 

@@ -1,6 +1,7 @@
 """Konuşmayı yazıya çeviren yerel süreç (speech.cpp). Ağ dinlemez, ses dosyası yazmaz, sözler arasında bağlam taşımaz."""
 import atexit, struct, subprocess, sys, threading
 import models, runtime
+from i18n import t
 
 HIDDEN = {"creationflags": subprocess.CREATE_NO_WINDOW} if sys.platform == "win32" else {}
 
@@ -33,12 +34,12 @@ class Decoder:
         if self.proc is not None and self.proc.poll() is None: return
         self._drop()
         exe, model = runtime.speech_bin(), models.ready()
-        if not model: raise SpeechError("Ses modeli henüz inmedi.")
+        if not model: raise SpeechError(t("speech.no_model"))
         try:
             self.proc = subprocess.Popen([str(exe), str(model), *(["--cpu"] if self.cpu else [])], cwd=exe.parent,
                                          stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, **HIDDEN)
         except OSError as e:
-            raise SpeechError(f"Ses çözücü açılamadı: {e}")
+            raise SpeechError(t("speech.no_worker", error=e))
 
     def start(self):
         """Kullanıcı konuşurken modeli şimdiden yükle; sorun varsa transcribe söyler."""
@@ -67,7 +68,7 @@ class Decoder:
                     return text.decode("utf8", "replace")
                 except (OSError, ValueError, struct.error):
                     self._drop()
-                    if last: raise SpeechError("Ses çözücü durdu. Tekrar dene; sürerse Forkdive'ı yeniden aç.")
+                    if last: raise SpeechError(t("speech.stopped"))
                     self.cpu = True
                 finally:
                     watchdog.cancel()

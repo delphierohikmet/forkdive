@@ -12,7 +12,7 @@ win, mac = sys.platform == "win32", sys.platform == "darwin"
 names = [p.stem for p in desktop.glob("*.py")]
 osal = {"win32": ["win", "wintabs"], "darwin": ["mac"], "linux": ["linux", "wayland", "x11", "keysyms"]}[sys.platform]
 hidden = names + ["osal"] + ["osal." + n for n in osal] + ["freefall.providers.chatgpt", "freefall.audio.vad", "freefall.audio.utterance"]
-datas = [(str(desktop / "assets"), "assets"), (str(desktop / "FREEFALL-LICENSE"), "."), (str(root / "LICENSE"), "."), *collect_data_files("certifi")]
+datas = [(str(desktop / "assets"), "assets"), (str(desktop / "lang"), "lang"), (str(desktop / "FREEFALL-LICENSE"), "."), (str(root / "LICENSE"), "."), *collect_data_files("certifi")]
 if not win:
     hidden += ["qtui"]
     datas += [(str(p), str(p.parent.relative_to(desktop))) for p in (desktop / "qtui").rglob("*") if p.is_file() and p.suffix not in (".py", ".pyc")]
@@ -34,6 +34,6 @@ if mac:
     BUNDLE(coll, name="Forkdive.app", icon=str(root / "packaging" / "build" / "forkdive.icns"), bundle_identifier="dev.zers.forkdive",
            version=runtime.VERSION, info_plist={
                "LSUIElement": True, "LSMinimumSystemVersion": "14.0", "NSHighResolutionCapable": True,
-               "NSMicrophoneUsageDescription": "Forkdive, söylediklerini bu Mac'te yazıya çevirmek için mikrofonu kullanır.",
-               "NSScreenCaptureUsageDescription": "Forkdive, istediğin işi yapabilmek için ekranı görür.",
-               "NSAppleEventsUsageDescription": "Forkdive, istediğin uygulamaları açıp kullanır."})
+               "NSMicrophoneUsageDescription": "Forkdive uses the microphone to turn what you say into text on this Mac.",
+               "NSScreenCaptureUsageDescription": "Forkdive looks at the screen to do what you ask.",
+               "NSAppleEventsUsageDescription": "Forkdive opens and uses the apps you ask for."})

@@ -43,6 +43,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from i18n import t
+
 from . import platform, theme
 from .mark import MarkWidget
 from .protocol import UiState, cmd_send, cmd_simple
@@ -254,8 +256,6 @@ class _RoundIconButton(QAbstractButton):
         self,
         kind: str,
         palette: theme.ThemePalette,
-        tooltip: str = "",
-        accessible_name: str = "",
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
@@ -268,10 +268,12 @@ class _RoundIconButton(QAbstractButton):
         self.setFixedSize(24, 24)
         self.setFocusPolicy(Qt.NoFocus)
         self.setCursor(Qt.PointingHandCursor)
-        if tooltip:
-            self.setToolTip(tooltip)
-        if accessible_name:
-            self.setAccessibleName(accessible_name)
+        self.retranslate()
+
+    def retranslate(self) -> None:
+        key = {"clear": "bar.new", "settings": "bar.settings", "mic": "bar.listen"}[self._kind]
+        self.setAccessibleName(t(key))
+        self.setToolTip(t("bar.unlisten" if self._listening else key))
 
     def set_palette(self, palette: theme.ThemePalette) -> None:
         self._palette = palette
@@ -281,7 +283,7 @@ class _RoundIconButton(QAbstractButton):
         listening = bool(listening)
         if self._listening != listening:
             self._listening = listening
-            self.setToolTip("Dinlemeyi bırak" if listening else "Sürekli dinle")
+            self.retranslate()
             self.update()
 
     def set_bars(self, values: list[float]) -> None:
@@ -377,12 +379,12 @@ class _ActionDiscButton(QAbstractButton):
         self.setFixedSize(24, 24)
         self.setFocusPolicy(Qt.NoFocus)
         self.setCursor(Qt.PointingHandCursor)
-        if kind == "stop":
-            self.setAccessibleName("Durdur")
-            self.setToolTip("Durdur · Esc")
-        else:
-            self.setAccessibleName("Gönder")
-            self.setToolTip("Gönder · Enter")
+        self.retranslate()
+
+    def retranslate(self) -> None:
+        name, key = (t("bar.stop"), "Esc") if self._kind == "stop" else (t("bar.send"), "Enter")
+        self.setAccessibleName(name)
+        self.setToolTip(f"{name} · {key}")
 
     def set_palette(self, palette: theme.ThemePalette) -> None:
         self._palette = palette
@@ -450,7 +452,6 @@ class _BarInput(QPlainTextEdit):
         self.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
         self.setWordWrapMode(QTextOption.WrapAtWordBoundaryOrAnywhere)
         self.setFont(platform.system_font(pixel_size=13))
-        self.setAccessibleName("Forkdive'a yaz")
         self.document().setDocumentMargin(0)
         self.setViewportMargins(2, 8, 2, 8)
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
@@ -577,7 +578,6 @@ class _DragHandle(QWidget):
         self._bar = bar
         self._drag_offset: QPoint | None = None
         self.setFixedWidth(38)
-        self.setToolTip("Sürükleyerek taşı")
         self.setCursor(Qt.OpenHandCursor)
 
     def mousePressEvent(self, event) -> None:
@@ -710,7 +710,7 @@ class BarWindow(QWidget):
         self.stop_key = QLabel("Esc", self.stop_hint)
         self.stop_key.setFont(platform.system_font(pixel_size=10, weight=QFont.DemiBold))
         self.stop_key.setAlignment(Qt.AlignCenter)
-        self.stop_hint_text = QLabel("durdurmak için", self.stop_hint)
+        self.stop_hint_text = QLabel("", self.stop_hint)
         self.stop_hint_text.setFont(platform.system_font(pixel_size=13, weight=QFont.DemiBold))
         sh_layout.addWidget(self.stop_key, 0, Qt.AlignVCenter)
         sh_layout.addWidget(self.stop_hint_text, 0, Qt.AlignVCenter)
@@ -728,24 +728,18 @@ class BarWindow(QWidget):
         self.clear_button = _RoundIconButton(
             "clear",
             self._palette,
-            tooltip="Yeni konuşma",
-            accessible_name="Yeni konuşma",
             parent=self._pill,
         )
         self.clear_button.clicked.connect(lambda: self._send(cmd_simple("clear")))
         self.settings_button = _RoundIconButton(
             "settings",
             self._palette,
-            tooltip="Ayarlar…",
-            accessible_name="Ayarlar…",
             parent=self._pill,
         )
         self.settings_button.clicked.connect(self._open_settings)
         self.mic_button = _RoundIconButton(
             "mic",
             self._palette,
-            tooltip="Sürekli dinle",
-            accessible_name="Sürekli dinle",
             parent=self._pill,
         )
         self.mic_button.clicked.connect(lambda: self._send(cmd_simple("voice")))
@@ -763,11 +757,11 @@ class BarWindow(QWidget):
 
         # Context menu
         self._menu = QMenu(self)
-        self.action_settings = QAction("Ayarlar…", self._menu)
+        self.action_settings = QAction("", self._menu)
         self.action_settings.triggered.connect(self._open_settings)
-        self.action_clear = QAction("Yeni konuşma", self._menu)
+        self.action_clear = QAction("", self._menu)
         self.action_clear.triggered.connect(lambda: self._send(cmd_simple("clear")))
-        self.action_quit = QAction("Forkdive'dan çık", self._menu)
+        self.action_quit = QAction("", self._menu)
         self.action_quit.triggered.connect(self._quit_app)
         self._menu.addAction(self.action_settings)
         self._menu.addAction(self.action_clear)
@@ -790,7 +784,7 @@ class BarWindow(QWidget):
         self._glow_timer.timeout.connect(lambda: self._pill.set_glow(0.0))
 
         self.apply_theme(self._palette)
-        self.sync()
+        self.retranslate()
         self.place()
 
     # --- Properties ---
@@ -1036,10 +1030,21 @@ class BarWindow(QWidget):
     def set_level(self, value: float) -> None:
         self._level = max(0.0, min(1.0, float(value)))
 
+    def retranslate(self) -> None:
+        """Put every text in the current language."""
+        self.input.setAccessibleName(t("bar.input"))
+        self.logo_host.setToolTip(t("bar.drag"))
+        for button in (self.clear_button, self.settings_button, self.mic_button, self.send_button, self.stop_button):
+            button.retranslate()
+        self.action_settings.setText(t("bar.settings"))
+        self.action_clear.setText(t("bar.new"))
+        self.action_quit.setText(t("bar.quit"))
+        self.sync()
+
     def sync(self) -> None:
         busy = self._state.busy
         listening = self._state.live
-        raw_hint = self._state.placeholder if self._connected else "Forkdive açılıyor…"
+        raw_hint = self._state.placeholder if self._connected else t("bar.starting")
         avail_w = max(80, self.hint.width() - 4) if self.hint.width() > 0 else 240
         elided = QFontMetrics(self.hint.font()).elidedText(raw_hint, Qt.ElideRight, avail_w)
         self.hint.setText(elided)
@@ -1053,7 +1058,7 @@ class BarWindow(QWidget):
         keyless = self._use_inline_bubble and not self._active
         self.stop_key.setVisible(not keyless)
         self.stop_key.setText("Esc" if self._active else "Esc Esc")
-        self.stop_hint_text.setText("Durdurmak için düğmeye bas" if keyless else "durdurmak için")
+        self.stop_hint_text.setText(t("bar.stop_button_hint" if keyless else "bar.stop_hint"))
         self.stop_button.setVisible(busy)
         self.send_button.setVisible(not busy)
         self.send_button.setEnabled(not empty)
@@ -1128,7 +1133,7 @@ class BarWindow(QWidget):
 
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)
-        raw_hint = self._state.placeholder if self._connected else "Forkdive açılıyor…"
+        raw_hint = self._state.placeholder if self._connected else t("bar.starting")
         avail_w = max(80, self.hint.width() - 4) if self.hint.width() > 0 else 240
         self.hint.setText(QFontMetrics(self.hint.font()).elidedText(raw_hint, Qt.ElideRight, avail_w))
 

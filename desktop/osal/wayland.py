@@ -9,6 +9,7 @@ import threading
 import uuid
 from contextlib import nullcontext, suppress
 from PIL import Image
+from i18n import t
 
 ROOT = "/org/freedesktop/portal/desktop"
 PORTAL = "org.freedesktop.portal."
@@ -20,7 +21,7 @@ def local(rects, x, y):
     for (l, t, w, h), node in rects.items():
         if l <= x < l+w and t <= y < t+h:
             return node, x-l, y-t
-    raise ValueError("Seçilen ekranın dışında bir nokta.")
+    raise ValueError("The point is outside the shared screen")
 
 
 def shortcut(signal, args, session):
@@ -45,7 +46,7 @@ class Portal:
             return job.result(150)
         except Exception as exc:
             job.cancel()
-            raise OSError(f"Wayland masaüstü portalı kullanılamıyor. İzinleri denetleyin ({exc}).") from exc
+            raise OSError(t("allow.no_portal", error=exc)) from exc
 
     async def connect(self):
         from dbus_next.aio import MessageBus
@@ -96,7 +97,7 @@ class Portal:
             await self.call(interface, method, signature+"a{sv}", [*args, opts])
             code, result = await asyncio.wait_for(future, 120)
             if code:
-                raise OSError("İzin verilmedi veya işlem iptal edildi.")
+                raise OSError(t("allow.refused"))
             return {k: v.value for k,v in result.items()}
         except (asyncio.CancelledError, asyncio.TimeoutError):
             with suppress(OSError, asyncio.TimeoutError):
@@ -152,16 +153,16 @@ class Stream:
             "appsink name=image max-buffers=1 drop=true sync=false")
         self.sink = self.pipe.get_by_name("image")
         if self.pipe.set_state(Gst.State.PLAYING) == Gst.StateChangeReturn.FAILURE:
-            raise OSError("GStreamer PipeWire bağlantısı kurulamadı.")
+            raise OSError("GStreamer could not connect to PipeWire")
 
     def frame(self):
         with self.lock:
             if self.fd is None:
-                raise OSError("Ekran paylaşımı kapatıldı.")
+                raise OSError(t("allow.share_again"))
             try:
                 return self._frame()
             except Exception as exc:
-                raise OSError(f"PipeWire görüntüsü alınamadı ({exc}).") from exc
+                raise OSError(f"No picture from PipeWire ({exc})") from exc
 
     def _frame(self):
         error = self.pipe.get_bus().pop_filtered(self.gst.MessageType.ERROR)
@@ -169,10 +170,10 @@ class Stream:
             raise OSError(str(error.parse_error()[0]))
         sample = self.sink.try_pull_sample(30_000_000)
         if self.sink.is_eos():
-            raise OSError("PipeWire ekran akışı kapandı.")
+            raise OSError("The PipeWire screen stream closed")
         sample = sample or self.sink.get_property("last-sample") or self.sink.try_pull_sample(5_000_000_000)
         if not sample:
-            raise OSError("PipeWire görüntüsü alınamadı. Ekran paylaşımını denetleyin.")
+            raise OSError("No picture from PipeWire, check the screen sharing")
         caps = sample.get_caps().get_structure(0)
         w, h = (caps.get_value(k) for k in ("width", "height"))
         buf = sample.get_buffer()
@@ -216,7 +217,7 @@ class Desktop:
             await p.request(SC, "SelectSources", "o", [self.handle], multiple=v("b",True), types=v("u",1))
             info = await p.request(RD, "Start", "os", [self.handle,""])
             if info.get("devices",0) & 3 != 3 or not info.get("streams"):
-                raise OSError("Klavye, fare ve ekran paylaşımına izin verin.")
+                raise OSError(t("allow.portal"))
             if info.get("restore_token"):
                 path.parent.mkdir(parents=True, exist_ok=True)
                 with tempfile.NamedTemporaryFile(dir=path.parent, mode="w", delete=False) as f:
@@ -250,7 +251,7 @@ class Desktop:
 
     def notify(self, method, signature, *args):
         if not self.handle:
-            raise OSError("Uzak masaüstü oturumu kapatıldı.")
+            raise OSError("The remote desktop session was closed")
         p = portal()
         p.run(p.call(RD, "Notify"+method, "oa{sv}"+signature, [self.handle,{},*args]))
 
@@ -263,7 +264,7 @@ def desktop():
     with _lock:
         if _desktop and not _desktop.handle:
             _desktop = None
-            raise OSError("Ekran paylaşımı kapatıldı. Yeniden izin verin.")
+            raise OSError(t("allow.share_again"))
         if not _desktop:
             d = Desktop()
             portal().run(d.start(portal()))
@@ -289,13 +290,13 @@ def _raw(rect):
     d = desktop()
     x,y,w,h = rect
     output = Image.new("RGB", (w,h))
-    for (l,t,width,height),node in d.rects.items():
-        if x+w > l and y+h > t and x < l+width and y < t+height:
+    for (l,top,width,height),node in d.rects.items():
+        if x+w > l and y+h > top and x < l+width and y < top+height:
             stream = d.streams.get(node)
             if not stream:
-                raise OSError("Ekran paylaşımı kapatıldı.")
+                raise OSError(t("allow.share_again"))
             img = stream.frame()
-            output.paste(img.resize((width,height), Image.Resampling.LANCZOS), (l-x,t-y))
+            output.paste(img.resize((width,height), Image.Resampling.LANCZOS), (l-x,top-y))
     return output
 
 
@@ -332,7 +333,7 @@ def write(text):
         subprocess.run(["wl-copy","--type","text/plain;charset=utf-8"], input=text[:4000].encode(),
                        check=True, timeout=4)
     except (OSError, subprocess.SubprocessError) as exc:
-        raise OSError("Metin için wl-clipboard kurun ve pano erişimine izin verin.") from exc
+        raise OSError(t("allow.clipboard")) from exc
     hands.tap("ctrl+v")
 
 
@@ -350,7 +351,7 @@ def clear_way(*points):
 
 def permissions():
     return [{"id":"portal","ok":bool(_desktop and _desktop.handle),
-             "text":"Ekran paylaşımına, fare ve klavye denetimine izin verin."}]
+             "text":t("allow.portal")}]
 
 
 def request_permissions():
@@ -387,8 +388,8 @@ class _Binding:
         await p.create(GS, self)
         try:
             shortcuts = []
-            for ident, label, keyname in (("toggle","Forkdive göster/gizle","CTRL+ALT+space"),
-                                          ("ptt","Bas konuş",trigger(vk))):
+            for ident, label, keyname in (("toggle",t("shortcut.toggle"),"CTRL+ALT+space"),
+                                          ("ptt",t("shortcut.ptt"),trigger(vk))):
                 props = {"description":p.v("s",label)}
                 if keyname:
                     props["preferred_trigger"] = p.v("s",keyname)
@@ -440,7 +441,7 @@ class Global:
 
     def _report(self, job):
         if not job.cancelled() and job.exception():
-            logging.warning("Wayland kısayollarına izin verin (%s).", job.exception())
+            logging.warning("Wayland shortcuts were not allowed (%s).", job.exception())
 
     def set_ptt(self, vk):
         if not self.binding or vk != self.vk:

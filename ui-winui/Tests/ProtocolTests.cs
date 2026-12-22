@@ -82,4 +82,37 @@ public class ProtocolTests
         var back = System.Text.Json.Nodes.JsonNode.Parse(line)!["text"]!.GetValue<string>();
         Assert.Equal(text, back);
     }
+
+    [Fact]
+    public void ParsesLanguageAndCapturing()
+    {
+        var s = Assert.IsType<CoreEvent.Settings>(Protocol.Parse("{\"t\":\"settings\",\"value\":{\"language\":\"tr\",\"lang\":\"tr\",\"capturing\":true},"
+            + "\"languages\":[{\"id\":\"auto\",\"label\":\"Sistemle aynı\"},{\"id\":\"tr\",\"label\":\"Türkçe\"}]}")).State;
+        Assert.Equal(("tr", "tr", true), (s.Value.Language, s.Value.Lang, s.Value.Capturing));
+        Assert.Equal(new[] { "auto", "tr" }, s.Languages!.Select(l => l.Id));
+    }
+
+    [Fact]
+    public void SwitchesLanguageAndFallsBack()
+    {
+        Lang.Use("tr");
+        Assert.Equal("Ayarlar", Lang.T("settings.title"));
+        Assert.False(Lang.Use("tr"));
+        Assert.True(Lang.Use("en"));
+        Assert.Equal("Settings", Lang.T("settings.title"));
+        Assert.Equal("no.such.key", Lang.T("no.such.key"));
+        Lang.Use("../en");
+        Assert.Contains(Lang.Code, new[] { "en", "tr" });
+    }
+
+    [Fact]
+    public void EveryKeyTheInterfaceAsksForExists()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (!File.Exists(Path.Combine(dir!.FullName, "ForkdiveUI.csproj"))) dir = dir.Parent;
+        Lang.Use("en");
+        foreach (var file in dir.GetFiles("*.cs"))
+            foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(File.ReadAllText(file.FullName), "\"((?:bar|settings)\\.[a-z_]+)\""))
+                if (m.Groups[1].Value != "settings.json") Assert.NotEqual(m.Groups[1].Value, Lang.T(m.Groups[1].Value));
+    }
 }

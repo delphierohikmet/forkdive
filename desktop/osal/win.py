@@ -30,6 +30,23 @@ def displays():
     return sorted(out) or [(0, 0, user.GetSystemMetrics(0), user.GetSystemMetrics(1))]
 
 
+def ready():
+    """Kilit ekranı ve yönetici onayı ayrı bir masaüstündedir: orada görüntü de tıklama da yoktur."""
+    user.OpenInputDesktop.restype = wt.HANDLE
+    h = user.OpenInputDesktop(0, False, 1)
+    if not h: return False
+    try:
+        name = ct.create_unicode_buffer(64)
+        return not user.GetUserObjectInformationW(wt.HANDLE(h), 2, name, 128, None) or name.value == "Default"
+    finally:
+        user.CloseDesktop(wt.HANDLE(h))
+
+
+def awake(on):
+    """Çağıran iş parçacığı yaşadıkça geçerlidir; süreç ölürse Windows kendisi geri alır."""
+    kernel.SetThreadExecutionState(wt.DWORD(0x80000003 if on else 0x80000000))
+
+
 def cursor():
     p = wt.POINT(); user.GetCursorPos(ct.byref(p)); return p.x, p.y
 

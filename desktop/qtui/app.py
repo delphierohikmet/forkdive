@@ -8,6 +8,8 @@ from PySide6.QtCore import QObject, Signal
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QApplication
 
+import i18n
+
 from . import platform, theme
 from .bar import BarWindow
 from .pipe import CorePipe, SingleInstance, pipe_name_from_env
@@ -104,6 +106,10 @@ class UiApp(QObject):
             self.bar.peek()
         elif isinstance(event, SettingsEvent):
             self.last_settings = event.state
+            if event.state.value.lang and i18n.use(event.state.value.lang):
+                self.bar.retranslate()
+                if self.settings is not None:
+                    self.settings.retranslate()
             if self.settings is not None:
                 self.settings.apply(event.state)
         elif isinstance(event, QuitEvent):
@@ -159,6 +165,9 @@ def main(spawn_core: Callable[[], None] | None = None) -> int:
     app.setQuitOnLastWindowClosed(False)
     app.setWindowIcon(platform.load_mark_icon())
 
+    import prefs
+
+    i18n.use(prefs.load()["language"])
     pipe_name = pipe_name_from_env()
     single = SingleInstance(pipe_name)
     if not single.acquire():

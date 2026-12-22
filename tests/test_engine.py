@@ -7,9 +7,13 @@ from pathlib import Path
 from unittest import mock
 
 os.environ["APPDATA"] = tempfile.mkdtemp()
+os.environ["FORKDIVE_LANG"] = "tr"
 os.environ["XDG_CONFIG_HOME"] = os.environ["XDG_DATA_HOME"] = os.environ["HOME"] = os.environ["APPDATA"]
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "desktop"))
 import eyes, hands, memory, userdata
+
+
+QUICK = eyes.quick
 
 
 class Brain:
@@ -30,7 +34,7 @@ class EngineTest(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         self.out, self.did = [], []
         memory.FILE.unlink(missing_ok=True)
-        self.saved = {n: getattr(hands, n) for n in ("grab", "thumb", "displays", "cursor", "front", "windows", "Watcher", "release_all", "permissions", "proc_name")}
+        self.saved = {n: getattr(hands, n) for n in ("grab", "thumb", "displays", "cursor", "front", "windows", "Watcher", "release_all", "permissions", "proc_name", "ready", "awake")}
         self.emit, self.perform, self.settle = eyes.emit, eyes.perform, eyes.settle
         test = self
         class Watcher:
@@ -47,6 +51,7 @@ class EngineTest(unittest.IsolatedAsyncioTestCase):
         hands.front = lambda: None
         hands.windows = lambda: []
         hands.permissions = lambda: []
+        hands.ready = lambda: True; self.awake = []; hands.awake = self.awake.append
         hands.proc_name = lambda h: "chrome"
         hands.release_all = lambda: test.did.append("release")
         eyes.emit = lambda k, t="": test.out.append((k, t))
@@ -179,10 +184,153 @@ class EngineTest(unittest.IsolatedAsyncioTestCase):
     async def test_chatter_without_commands_ends(self):
         await self.go(Brain("Merhaba!", "Tabii.", "Olur."), [(0, self.goal("x"))])
 
+    # --- uzun görevler ---
+    def patch(self, **kw):
+        for k, v in kw.items():
+            p = mock.patch.object(eyes, k, v); p.start(); self.addCleanup(p.stop)
+
+    async def test_long_task_keeps_its_first_request_and_its_notes(self):
+        b = Brain("note 1-3 bitti: Ada 5, Efe 7\nclick 1 1\n", *["click 2 2\n", "click 3 3\n"] * 10, "done bitti")
+        words = [(0.1, self.goal(f"söz {i}")) for i in range(15)]
+        b.turns[1:1] = [[0.05, "click 4 4\n"]] * 30
+        self.patch(STUCK=999)
+        await self.go(b, [(0, self.goal("listeyi doldur"))] + words, timeout=12)
+        last = b.prompts[-1]
+        self.assertIn("- listeyi doldur\n- ...\n", last); self.assertIn("- söz 14", last); self.assertNotIn("- söz 1\n", last)
+        self.assertIn("Your progress notes, oldest first:\n- 1-3 bitti: Ada 5, Efe 7", last)
+        self.assertEqual(self.awake, [True, False])
+
+    async def test_thousand_turns_do_not_grow_the_prompt(self):
+        b = Brain(*[f"click {i % 900} 1\nnote parça {i}\n" for i in range(1000)], "done bitti")
+        self.patch(STUCK=9999)
+        e = await self.go(b, [(0, self.goal("uzun iş"))], timeout=60)
+        self.assertIn(("done", "bitti"), self.out); self.assertEqual(len(b.prompts), 1001)
+        self.assertLess(len(b.prompts[-1]), len(b.prompts[60]) + 400); self.assertLessEqual(len(e.log), 100)
+
+    async def test_connection_loss_in_the_middle_is_waited_out(self):
+        self.patch(LATER=(0.01,) * 8)
+        b = Brain("click 1 1\n", *[RuntimeError("koptu")] * 7, "done tamam")
+        await self.go(b, [(0, self.goal("x"))])
+        self.assertEqual([o for o in self.out if o[0] in ("say", "done", "error")], [("say", eyes.t("engine.retrying")), ("done", "tamam")])
+
+    async def test_stop_cuts_the_wait_for_the_connection(self):
+        self.patch(LATER=(60,) * 8)
+        t0 = time.monotonic()
+        await self.go(Brain("click 1 1\n", RuntimeError("koptu")), [(0, self.goal("x")), (0.3, lambda e: e.stop())])
+        self.assertLess(time.monotonic() - t0, 2); self.assertEqual(self.out[-1][0], "stopped")
+
+    async def test_signed_out_is_not_retried_for_minutes(self):
+        self.patch(LATER=(0.01,) * 8)
+        b = Brain("click 1 1\n", *[RuntimeError("the Codex CLI is not signed in")] * 3, "done olmaz")
+        await self.go(b, [(0, self.goal("x"))])
+        self.assertEqual(self.out[-1][0], "error")
+
+    async def test_quota_switches_to_the_other_model_and_back_only_once(self):
+        class Terra(Brain): name = "gpt"
+        class Claude(Brain):
+            name = "Claude"
+            def cut(self): pass
+        quota = RuntimeError("You've hit your usage limit")
+        first = Terra("click 1 1\n", quota)
+        self.patch(Terra=lambda *a: self.fail("ChatGPT kotası az önce doldu"))
+        old = eyes.Engine.__init__
+        def auto(e, brain, provider): old(e, brain, "auto")
+        with mock.patch.object(eyes.Engine, "__init__", auto), mock.patch.object(eyes, "Terra", Terra), \
+             mock.patch.object(eyes, "Claude", type("C", (Claude,), {"__init__": lambda s, *a: Claude.__init__(s, "click 2 2\n", quota)})):
+            await self.go(first, [(0, self.goal("x"))])
+        self.assertIn("click 2 2", self.did); self.assertEqual([k for k, _ in self.out if k in ("say", "error")], ["say", "error"])
+
+    async def test_nothing_changing_warns_the_model_then_asks_the_user(self):
+        self.patch(STUCK=8)
+        b = Brain(*[f"click {i} 1\n" for i in range(50)])
+        await self.go(b, [(0, self.goal("x"))])
+        self.assertIn("Nothing on the screen has changed during your last 6 turns", b.prompts[6])
+        self.assertEqual(self.out[-1], ("ask", eyes.t("engine.stuck"))); self.assertLess(len(b.prompts), 12)
+
+    async def test_waiting_and_a_changing_screen_are_not_stuck(self):
+        self.patch(STUCK=4)
+        shots = iter(range(10 ** 6)); hands.thumb = lambda rect: bytes([next(shots) % 2 * 200]) * (96 * 54)
+        await self.go(Brain(*[f"click {i} 1\n" for i in range(20)], "done bitti"), [(0, self.goal("x"))])
+        hands.thumb = lambda rect: bytes(96 * 54); self.out.clear()
+        await self.go(Brain(*["wait 0.01\n"] * 20, "done indi"), [(0, self.goal("y"))])
+        self.assertEqual(self.out[-1], ("done", "indi"))
+
+    async def test_locked_screen_waits_and_then_goes_on(self):
+        open_ = []; hands.ready = lambda: bool(open_)
+        b = Brain("done tamam")
+        await self.go(b, [(0, self.goal("x")), (0.3, lambda e: (self.assertEqual(b.prompts, []), open_.append(1)))])
+        self.assertEqual(self.out, [("say", eyes.t("engine.locked")), ("done", "tamam")])
+
+    async def test_frozen_screen_capture_does_not_hold_the_task_forever(self):
+        free = threading.Event(); self.addCleanup(free.set)
+        good, calls = hands.grab, []
+        hands.grab = lambda *a: (calls.append(1), free.wait(5) if len(calls) == 1 else None, good(*a))[-1]
+        self.patch(quick=lambda fn, *a: QUICK(fn, *a, seconds=0.2))
+        await self.go(Brain("done tamam"), [(0, self.goal("x"))], timeout=4)
+
+    async def test_frozen_action_is_reported_to_the_model(self):
+        self.patch(SLOW=0.2); eyes.perform = lambda verb, arg, shot: hands.pause(9)
+        b = Brain("click 1 1\n", "done tamam"); await self.go(b, [(0, self.goal("x"))])
+        self.assertIn("did not finish in 0.2 seconds", b.prompts[1])
+
+    async def test_work_cut_by_a_crash_goes_on_where_it_was(self):
+        b = Brain("click 1 1\nnote ilk yarı bitti\n", "wait 9\n", "wait 9\n")
+        e = eyes.Engine(b, "claude"); serve = asyncio.ensure_future(e.serve()); self.goal("uzun iş")(e)
+        await asyncio.sleep(0.3); self.goal("ve kaydet")(e); await asyncio.sleep(0.3)
+        kept = memory.FILE.read_bytes(); serve.cancel(); hands.interrupt("stop"); await asyncio.sleep(0.1); hands.resume()
+        memory.FILE.write_bytes(kept); self.out.clear()                    # süreç o anda öldü
+        b = Brain("done hepsi bitti")
+        await self.go(b, [(0, lambda e: e.message({"c": "resume"}))])
+        for text in ("- uzun iş", "- ve kaydet", "- ilk yarı bitti", "click 1 1", "started again"): self.assertIn(text, b.prompts[0])
+        self.assertEqual(len(memory.Memory().items), 1); self.assertIsNone(memory.Memory().unfinished())
+
+    async def test_new_words_during_a_restart_join_the_resumed_work(self):
+        m = memory.Memory(); m.begin(["rapor yaz"]); m.track(["rapor yaz"], ["click 1 1"], ["bölüm 1 tamam"])
+        b = Brain("done oldu")
+        def both(e): e.message({"c": "resume"}); self.goal("kısa olsun")(e)
+        await self.go(b, [(0, both)])
+        self.assertIn("- rapor yaz\n- kısa olsun", b.prompts[0]); self.assertIn("bölüm 1 tamam", b.prompts[0])
+
+    async def test_resume_without_unfinished_work_ends_quietly(self):
+        await self.go(Brain(), [(0, lambda e: e.message({"c": "resume"}))])
+        self.assertEqual(self.out, [("done", "")])
+
+    async def test_stop_before_the_request_begins(self):
+        b = Brain("done olmamalı")
+        await self.go(b, [(0, lambda e: (self.goal("x")(e), e.stop()))])
+        await asyncio.sleep(0.1); self.assertEqual((b.prompts, self.out), ([], [("stopped", "")]))
+
     async def test_clear_forgets(self):
         b = Brain("done bir", "done iki")
         await self.go(b, [(0, self.goal("ilk")), (0.2, lambda e: e.message({"c": "clear"})), (0, self.goal("yeni"))], until=2)
         self.assertNotIn("ilk", b.prompts[1])
+
+
+class MemoryTest(unittest.TestCase):
+    def setUp(self): self.file = Path(tempfile.mkdtemp()) / "session.json"
+
+    def test_unfinished_work_is_told_once_and_its_notes_reach_the_next_request(self):
+        m = memory.Memory(self.file); m.begin(["rapor"]); m.track(["rapor"], ["click 1 1"], ["bölüm 1 tamam"])
+        m = memory.Memory(self.file); cut = m.unfinished()
+        self.assertEqual([m.tell(cut), m.tell(cut), memory.Memory(self.file).tell(memory.Memory(self.file).unfinished())], [True, False, False])
+        m.begin(["devam et"]); self.assertIn("bölüm 1 tamam", m.text()); self.assertIsNone(m.unfinished())
+
+    def test_old_or_finished_work_is_not_unfinished(self):
+        m = memory.Memory(self.file); m.begin(["a"]); m.end("done", "ok"); self.assertIsNone(memory.Memory(self.file).unfinished())
+        m.begin(["b"]); m.open["time"] -= memory.STALE + 1; m.save(); self.assertIsNone(memory.Memory(self.file).unfinished())
+
+
+class TerraTest(unittest.IsolatedAsyncioTestCase):
+    async def test_codex_is_renewed_in_long_work(self):
+        t = object.__new__(eyes.Terra)
+        class Model:
+            async def stream(self, msgs, images): yield "done\n"
+        t.model, closed = Model(), []
+        async def close(): closed.append(t.turns)
+        with mock.patch.object(eyes.c, "close_all", close):
+            for _ in range(eyes.Terra.RESET * 2 + 1):
+                async for _ in t.stream("p", None): pass
+        self.assertEqual(len(closed), 2)
 
 
 class ParseTest(unittest.TestCase):

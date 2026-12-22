@@ -62,7 +62,8 @@ def mac():
 DESKTOP = """[Desktop Entry]
 Type=Application
 Name=Forkdive
-Comment=Bilgisayarınla konuş, tıklamayı o yapsın
+Comment=Talk to your computer and let it do the clicking
+Comment[tr]=Bilgisayarınla konuş, tıklamayı o yapsın
 Exec=forkdive
 Icon=dev.zers.forkdive
 Categories=Utility;

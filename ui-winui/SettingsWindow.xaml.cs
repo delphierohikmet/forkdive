@@ -17,6 +17,7 @@ public sealed partial class SettingsWindow : Window
     {
         _pipe = pipe;
         InitializeComponent();
+        Translate();
         SystemBackdrop = new MicaBackdrop();
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "Forkdive.ico"));
         if (AppWindow.Presenter is OverlappedPresenter p) { p.IsMaximizable = false; p.IsMinimizable = false; }
@@ -28,6 +29,26 @@ public sealed partial class SettingsWindow : Window
             wa.Top + (wa.Bottom - wa.Top - AppWindow.Size.Height) / 2));
     }
 
+    /// <summary>Puts every text in the current language; lists come translated from the core.</summary>
+    public void Translate()
+    {
+        Title = Lang.T("settings.window");
+        Heading.Text = Lang.T("settings.title");
+        Scanning.Text = Lang.T("settings.scanning");
+        LanguageTitle.Text = Lang.T("settings.language");
+        BrainTitle.Text = Lang.T("settings.brain");
+        BrainHelp.Text = Lang.T("settings.brain_help");
+        CodexTitle.Text = Lang.T("settings.codex_model");
+        ClaudeTitle.Text = Lang.T("settings.claude_model");
+        EffortTitle.Text = Lang.T("settings.effort");
+        CursorTitle.Text = Lang.T("settings.cursor");
+        PttTitle.Text = Lang.T("settings.ptt");
+        PttHelp.Text = Lang.T("settings.ptt_help");
+        PttChange.Content = Lang.T("settings.ptt_change");
+        Rescan.Content = Lang.T("settings.rescan");
+        Done.Content = Lang.T("settings.close");
+    }
+
     public void Apply(SettingsState state)
     {
         _state = state;
@@ -36,8 +57,12 @@ public sealed partial class SettingsWindow : Window
         {
             var v = state.Value;
             PttLabel.Text = string.IsNullOrEmpty(v.PttLabel) ? "F8" : v.PttLabel;
-            bool capturing = v.PttLabel.StartsWith("Bir tuşa", StringComparison.Ordinal);
-            PttChange.IsEnabled = !capturing;
+            PttChange.IsEnabled = !v.Capturing;
+
+            Languages.Items.Clear();
+            foreach (var l in state.Languages ?? []) Languages.Items.Add(new ComboBoxItem { Content = l.Label, Tag = l.Id });
+            Languages.SelectedIndex = (state.Languages ?? []).ToList().FindIndex(l => l.Id == v.Language);
+            LanguageSection.Visibility = Languages.Items.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
 
             var o = state.Options;
             Scanning.Visibility = o is null ? Visibility.Visible : Visibility.Collapsed;
@@ -52,7 +77,7 @@ public sealed partial class SettingsWindow : Window
             {
                 Brains.Items.Add(new RadioButton
                 {
-                    Content = b.Available ? b.Label : b.Label + " · kurulu değil",
+                    Content = b.Available ? b.Label : b.Label + " · " + Lang.T("settings.missing"),
                     Tag = b.Id,
                     IsEnabled = b.Available,
                     IsChecked = b.Id == v.Brain, // SelectedIndex alone is lost before the items are drawn
@@ -99,6 +124,12 @@ public sealed partial class SettingsWindow : Window
         _pipe.Send(Protocol.Setting("brain", id));
     }
 
+    void OnLanguageChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_applying || Languages.SelectedItem is not ComboBoxItem { Tag: string id }) return;
+        _pipe.Send(Protocol.Setting("language", id));
+    }
+
     void OnCodexChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_applying || CodexModels.SelectedItem is not ComboBoxItem { Tag: string id }) return;
@@ -125,7 +156,7 @@ public sealed partial class SettingsWindow : Window
 
     void OnPttChange(object sender, RoutedEventArgs e)
     {
-        PttLabel.Text = "Bir tuşa veya fare tuşuna bas…";
+        PttLabel.Text = Lang.T("settings.ptt_press");
         PttChange.IsEnabled = false;
         _pipe.Send(Protocol.Simple("ptt_capture"));
     }

@@ -15,6 +15,7 @@ from unittest import mock
 import uuid
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+os.environ["FORKDIVE_LANG"] = "tr"
 
 ROOT = Path(__file__).resolve().parent.parent
 DESKTOP = ROOT / "desktop"
@@ -37,6 +38,7 @@ from PySide6.QtWidgets import QApplication
 
 import bubble
 import halo
+import i18n
 import qtui
 from qtui import platform, protocol, theme
 from qtui.app import UiApp
@@ -137,6 +139,156 @@ class FakeCore:
             sock.deleteLater()
         self.server.close()
         QLocalServer.removeServer(self.name)
+
+
+class LanguageTest(unittest.TestCase):
+    """Changing the language in Settings reaches the core, its menu texts and the open windows at once."""
+
+    def setUp(self) -> None:
+        _app()
+        env = mock.patch.dict(os.environ)
+        env.start()
+        self.addCleanup(env.stop)
+        os.environ.pop("FORKDIVE_LANG", None)
+        self.addCleanup(setattr, i18n, "_code", i18n._code)
+        i18n.use("tr")
+
+    def test_open_windows_change_language(self) -> None:
+        ui = UiApp(pipe_name=_random_pipe())
+        self.addCleanup(ui.cleanup)
+        ui.open_settings()
+        self.assertEqual(ui.settings.close_button.text(), "Kapat")
+        languages = [{"id": "auto", "label": "Same as the system"}, {"id": "en", "label": "English"}, {"id": "tr", "label": "Türkçe"}]
+        line = {"t": "settings", "value": {"language": "en", "lang": "en", "capturing": True, "ptt_label": "Press…"}, "languages": languages}
+        ui.handle(protocol.parse_event(json.dumps(line)))
+        self.assertEqual(ui.settings.close_button.text(), "Close")
+        self.assertEqual(ui.settings.windowTitle(), "Forkdive Settings")
+        self.assertEqual(ui.settings.languages.currentData(), "en")
+        self.assertFalse(ui.settings.ptt_change.isEnabled())
+        self.assertEqual(ui.bar.action_quit.text(), "Quit Forkdive")
+        self.assertEqual(ui.bar.mic_button.toolTip(), "Keep listening")
+        self.assertEqual(ui.bar.hint.property("fullText"), "Forkdive is starting…")
+
+    def test_choosing_a_language_sends_it(self) -> None:
+        sent: list[str] = []
+        win = SettingsWindow(lambda line: sent.append(line) or True)
+        self.addCleanup(win.close)
+        win.apply(protocol.SettingsState(protocol.SettingsValue(language="tr"), None, (protocol.ChoiceOption("en", "English"), protocol.ChoiceOption("tr", "Türkçe"))))
+        self.assertEqual((sent, win.languages.currentData()), ([], "tr"))
+        win.languages.setCurrentIndex(0)
+        self.assertEqual([json.loads(s) for s in sent], [{"c": "settings", "value": {"language": "en"}}])
+
+    def test_core_saves_and_uses_the_choice(self) -> None:
+        import tempfile
+
+        sys.modules.setdefault("sounddevice", mock.Mock())  # no microphone needed here
+        import core_bridge
+        import forkdive
+        import prefs
+
+        sent: list[dict] = []
+        with (
+            mock.patch.object(prefs, "FILE", Path(tempfile.mkdtemp()) / "settings.json"),
+            mock.patch.object(forkdive.models, "ready", lambda: Path("model")),
+            mock.patch.object(forkdive.Core, "start_engine", lambda self: None),
+            mock.patch.object(core_bridge, "NAME", _random_pipe()),
+        ):
+            core = forkdive.Core()
+            bridge = core_bridge.Bridge(_app(), core)
+            self.addCleanup(bridge.server.close)
+            self.addCleanup(bridge.timer.stop)
+            bridge.emit = sent.append
+            bridge.options = {"brains": []}
+            told = mock.Mock()
+            core.translated.connect(told)
+            core.keys_on = True
+            self.assertEqual(core.snapshot()["placeholder"], "Yaz ya da F8 basılı tut, söyle")
+            bridge.command({"c": "settings", "value": {"language": "en"}})
+            self.assertEqual(core.snapshot()["placeholder"], "Type, or hold F8 and speak")
+            self.assertEqual(prefs.load()["language"], "en")
+            self.assertEqual((sent[-1]["value"]["lang"], sent[-1]["options"]["efforts"][0]["label"]), ("en", "Fast"))
+            told.assert_called_once()
+            bridge.command({"c": "settings", "value": {"effort": "high"}})
+            told.assert_called_once()
+            core.bubble.hide()
+
+
+class CoreEngineTest(unittest.TestCase):
+    """The real core with a small stand-in for the engine process, which records what it is told."""
+
+    ENGINE = """
+import json, os, sys, threading
+log = open(sys.argv[1], "a", encoding="utf8")
+print("ready x", flush=True)
+for line in sys.stdin:
+    log.write(line); log.flush()
+    m = json.loads(line)
+    if m.get("text") == "crash" or m["c"] == "resume" and os.path.exists(sys.argv[1] + ".again"): os._exit(3)
+    if m["c"] == "stop": print("stopped", flush=True)
+    if m["c"] == "quit": break
+"""
+
+    def setUp(self) -> None:
+        import tempfile
+
+        sys.modules.setdefault("sounddevice", mock.Mock())
+        import forkdive
+        import prefs
+
+        _app()
+        folder = Path(tempfile.mkdtemp())
+        self.log = folder / "told.txt"
+        script = folder / "engine.py"
+        script.write_text(self.ENGINE, "utf8")
+        for p in (
+            mock.patch.object(prefs, "FILE", folder / "settings.json"),
+            mock.patch.object(forkdive.models, "ready", lambda: Path("model")),
+            mock.patch.object(forkdive.runtime, "command", lambda mode: [sys.executable, str(script), str(self.log)]),
+        ):
+            p.start()
+            self.addCleanup(p.stop)
+        self.core = forkdive.Core()
+        self.addCleanup(self.core.shutdown)
+        self.core.start_engine()
+        self.assertTrue(_spin(15000, lambda: self.core.engine_ready))
+
+    def told(self) -> list[str]:
+        return [json.loads(x).get("text") or json.loads(x)["c"] for x in self.log.read_text("utf8").splitlines()] if self.log.exists() else []
+
+    def test_crash_in_the_middle_resumes_the_work(self) -> None:
+        self.core.ask("crash")
+        self.assertTrue(_spin(15000, lambda: self.told() == ["crash", "resume"]), self.told())
+        self.assertTrue(self.core.busy)
+
+    def test_words_said_while_the_engine_is_down_come_after_the_resume(self) -> None:
+        self.core.ask("crash")
+        self.assertTrue(_spin(15000, lambda: self.core.engine is None))
+        self.core.ask("make it short")
+        self.assertTrue(_spin(15000, lambda: len(self.told()) == 3), self.told())
+        self.assertEqual(self.told(), ["crash", "resume", "make it short"])
+
+    def test_work_that_keeps_crashing_the_engine_is_given_up(self) -> None:
+        Path(str(self.log) + ".again").touch()
+        self.core.ask("crash")
+        self.assertTrue(_spin(25000, lambda: not self.core.busy))
+        self.assertEqual(self.told(), ["crash"] + ["resume"] * 3)
+        self.assertTrue(self.core.text)
+
+    def test_silent_engine_is_restarted(self) -> None:
+        self.core.ask("long work")
+        self.assertTrue(_spin(5000, lambda: self.told() == ["long work"]))
+        for _ in range(8):
+            self.core.check_engine()
+        self.assertTrue(_spin(15000, lambda: self.told() == ["long work", "resume"]), self.told())
+
+    def test_stop_while_the_engine_is_down_does_not_resume(self) -> None:
+        self.core.ask("crash")
+        self.assertTrue(_spin(15000, lambda: self.core.engine is None))
+        self.core.stop()
+        self.assertTrue(_spin(15000, lambda: self.core.engine_ready and self.core.engine is not None))
+        _spin(700, lambda: False)
+        self.assertNotIn("resume", self.told())
+        self.assertFalse(self.core.busy)
 
 
 class _PipeTestCase(unittest.TestCase):

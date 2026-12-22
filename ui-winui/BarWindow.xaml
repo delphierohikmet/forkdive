@@ -15,14 +15,14 @@
         </Grid.ColumnDefinitions>
         <Grid.ContextFlyout>
             <MenuFlyout>
-                <MenuFlyoutItem x:Name="MenuSettings" Text="Ayarlar…" Click="OnMenuSettings">
+                <MenuFlyoutItem x:Name="MenuSettings" Click="OnMenuSettings">
                     <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE713;" /></MenuFlyoutItem.Icon>
                 </MenuFlyoutItem>
-                <MenuFlyoutItem Text="Yeni konuşma" Click="OnMenuClear">
+                <MenuFlyoutItem x:Name="MenuClear" Click="OnMenuClear">
                     <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE710;" /></MenuFlyoutItem.Icon>
                 </MenuFlyoutItem>
                 <MenuFlyoutSeparator />
-                <MenuFlyoutItem Text="Forkdive'dan çık" Click="OnMenuQuit">
+                <MenuFlyoutItem x:Name="MenuQuit" Click="OnMenuQuit">
                     <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE7E8;" /></MenuFlyoutItem.Icon>
                 </MenuFlyoutItem>
             </MenuFlyout>
@@ -35,8 +35,7 @@
 
         <!-- Logo: also the drag handle. -->
         <Grid x:Name="LogoHost" Grid.Column="0" Width="38" Background="Transparent"
-              PointerPressed="OnDragStart" PointerMoved="OnDragMove" PointerReleased="OnDragEnd"
-              ToolTipService.ToolTip="Sürükleyerek taşı">
+              PointerPressed="OnDragStart" PointerMoved="OnDragMove" PointerReleased="OnDragEnd">
             <local:Mark x:Name="Logo" Width="24" Height="24" HorizontalAlignment="Center" VerticalAlignment="Center"
                         RenderTransformOrigin="0.5,0.5">
                 <local:Mark.RenderTransform>
@@ -52,8 +51,7 @@
                      Background="Transparent" BorderThickness="0" UseSystemFocusVisuals="False"
                      SelectionHighlightColor="{ThemeResource FdSelection}"
                      PlaceholderForeground="Transparent"
-                     PreviewKeyDown="OnInputKeyDown" TextChanged="OnInputChanged"
-                     AutomationProperties.Name="Forkdive'a yaz">
+                     PreviewKeyDown="OnInputKeyDown" TextChanged="OnInputChanged">
                 <TextBox.Resources>
                     <SolidColorBrush x:Key="TextControlBackground" Color="Transparent" />
                     <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="Transparent" />
@@ -73,16 +71,15 @@
                 <Border CornerRadius="4" Background="{ThemeResource FdKeyCap}" Padding="4,0,4,1" VerticalAlignment="Center">
                     <TextBlock x:Name="StopKey" Text="Esc" FontSize="10" FontWeight="SemiBold" Foreground="{ThemeResource FdKeyCapText}" />
                 </Border>
-                <TextBlock x:Name="StopHintText" Text="durdurmak için" FontSize="13" FontWeight="SemiBold"
+                <TextBlock x:Name="StopHintText" FontSize="13" FontWeight="SemiBold"
                            Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
             </StackPanel>
         </Grid>
 
         <!-- Toolbar: microphone (becomes a live waveform) and stop. -->
         <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" Margin="0,0,6,0" VerticalAlignment="Center">
-            <Button x:Name="Mic" Style="{StaticResource FdRoundButton}" Click="OnMic"
-                    AutomationProperties.Name="Sürekli dinle">
-                <ToolTipService.ToolTip><TextBlock x:Name="MicHelp" Text="Sürekli dinle" /></ToolTipService.ToolTip>
+            <Button x:Name="Mic" Style="{StaticResource FdRoundButton}" Click="OnMic">
+                <ToolTipService.ToolTip><TextBlock x:Name="MicHelp" /></ToolTipService.ToolTip>
                 <Grid Width="16" Height="16">
                     <FontIcon x:Name="MicGlyph" Glyph="&#xE720;" FontSize="14" />
                     <StackPanel x:Name="Waveform" Orientation="Horizontal" Spacing="2.5" Visibility="Collapsed"
@@ -102,8 +99,7 @@
                     </StackPanel>
                 </Grid>
             </Button>
-            <Button x:Name="Stop" Style="{StaticResource FdStopButton}" Visibility="Collapsed" Click="OnStop"
-                    AutomationProperties.Name="Durdur" ToolTipService.ToolTip="Durdur · Esc" />
+            <Button x:Name="Stop" Style="{StaticResource FdStopButton}" Visibility="Collapsed" Click="OnStop" />
         </StackPanel>
 
         <!-- Send glow: a short light line along the bottom edge. -->

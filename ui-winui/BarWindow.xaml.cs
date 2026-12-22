@@ -2,6 +2,7 @@ using System.Runtime.InteropServices;
 using Microsoft.UI.Input;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
@@ -66,7 +67,7 @@ public sealed partial class BarWindow : Window
         AppWindow.Closing += (_, e) => { if (_exiting) return; e.Cancel = true; HideBar(notify: true); };
         _anim.Tick += (_, _) => Animate();
         _bubble = new BubbleWindow();
-        Render();
+        Translate();
         Place();
     }
 
@@ -193,10 +194,25 @@ public sealed partial class BarWindow : Window
 
     public void SetLevel(double v) => _level = v;
 
+    /// <summary>Puts every text in the current language.</summary>
+    public void Translate()
+    {
+        MenuSettings.Text = Lang.T("bar.settings");
+        MenuClear.Text = Lang.T("bar.new");
+        MenuQuit.Text = Lang.T("bar.quit");
+        ToolTipService.SetToolTip(LogoHost, Lang.T("bar.drag"));
+        AutomationProperties.SetName(Input, Lang.T("bar.input"));
+        StopHintText.Text = Lang.T("bar.stop_hint");
+        AutomationProperties.SetName(Mic, Lang.T("bar.listen"));
+        AutomationProperties.SetName(Stop, Lang.T("bar.stop"));
+        ToolTipService.SetToolTip(Stop, Lang.T("bar.stop") + " · Esc");
+        Render();
+    }
+
     void Render()
     {
         bool busy = _state.Busy, listening = _state.Live;
-        Hint.Text = _connected ? _state.Placeholder : "Forkdive açılıyor…";
+        Hint.Text = _connected ? _state.Placeholder : Lang.T("bar.starting");
         bool empty = string.IsNullOrEmpty(Input.Text);
         bool stopHint = busy && !_state.Note;
         Hint.Visibility = empty && !stopHint ? Visibility.Visible : Visibility.Collapsed;
@@ -205,7 +221,7 @@ public sealed partial class BarWindow : Window
         Stop.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
         MicGlyph.Visibility = listening ? Visibility.Collapsed : Visibility.Visible;
         Waveform.Visibility = listening ? Visibility.Visible : Visibility.Collapsed;
-        MicHelp.Text = listening ? "Dinlemeyi bırak" : "Sürekli dinle";
+        MicHelp.Text = Lang.T(listening ? "bar.unlisten" : "bar.listen");
         // Pieces assemble while the core starts or a request runs; they rest while the core waits for the user.
         Logo.Assembling = IsShown && (!_connected || busy && (listening || !_state.Note));
         if (listening && IsShown) { if (!_anim.IsEnabled) _anim.Start(); }
