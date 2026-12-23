@@ -16,7 +16,7 @@ What is planned, in order of importance. It has no dates. Want to take something
 ## Next: safer and more reliable
 
 - [ ] **Ask before risky actions.** Sending, buying and deleting depend on the model's own judgement today. Show the action and wait for a yes.
-- [ ] **Check each action.** Compare the screen before and after, and tell the model when a click did nothing.
+- [x] **Check each action.** The screen is compared before and after, and the model is told when a click did nothing.
 - [x] **Continue interrupted work.** After a crash the request goes on by itself; after a restart, say "continue".
 - [x] **Long jobs.** Progress notes, no 400-turn limit, waiting out a lost connection or a locked screen, and keeping the computer awake.
 - [ ] **Stop key on Wayland**, through the GlobalShortcuts portal.
