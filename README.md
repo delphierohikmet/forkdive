@@ -49,6 +49,8 @@ Forkdive tells the model not to spend money, delete data, message people or chan
 
 There is no Forkdive account, server or telemetry. Screenshots are not saved.
 
+Once a day Forkdive asks GitHub for the number of the latest version, and tells you when there is a newer one. Nothing about you is sent, and nothing is installed by itself. Turn it off with *Look for new versions* in the menu of the tray icon.
+
 ## How it works
 
 ```
